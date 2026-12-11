@@ -1,0 +1,88 @@
+{{define "content"}}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="mono badge">{{.Project.Code}}</span>
+      <span class="badge badge-blue">{{.Project.Status}}</span>
+      <h2 style="display:inline; margin-left:0.4rem;">{{.Project.Name}}</h2>
+    </div>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <form method="post" action="/projects/{{.Project.ID}}/status" style="display:inline-flex; gap:0.25rem;">
+        <select name="status" class="btn-sm">
+          <option value="idea" {{if eq .Project.Status "idea"}}selected{{end}}>idea</option>
+          <option value="active" {{if eq .Project.Status "active"}}selected{{end}}>active</option>
+          <option value="deployed" {{if eq .Project.Status "deployed"}}selected{{end}}>deployed</option>
+          <option value="dismantled" {{if eq .Project.Status "dismantled"}}selected{{end}}>dismantled</option>
+          <option value="archived" {{if eq .Project.Status "archived"}}selected{{end}}>archived</option>
+        </select>
+        <button type="submit" class="btn btn-sm">Update Status</button>
+      </form>
+      <form method="post" action="/projects/{{.Project.ID}}/dismantle" onsubmit="return confirm('Dismantle project and return all reusable parts to stock?');">
+        <button type="submit" class="btn btn-sm btn-danger">Dismantle &amp; Return Stock</button>
+      </form>
+    </div>
+  </div>
+  {{if .Project.Notes}}<p style="margin:0; color:var(--muted);">{{.Project.Notes}}</p>{{end}}
+</div>
+
+{{if .Conflicts}}
+<div class="card">
+  <h3 style="margin-top:0;">GPIO &amp; Pinout Conflict Check</h3>
+  {{range .Conflicts}}
+  <div class="alert {{if eq .Severity "error"}}alert-danger{{else}}alert-warn{{end}}">
+    <strong class="mono">{{.Pin}}</strong> ({{.Target}}): {{.Message}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+<div class="card">
+  <div class="card-header"><h3>Bill of Materials (BOM)</h3></div>
+
+  <form method="post" action="/projects/{{.Project.ID}}/allocate" class="toolbar">
+    <select name="item_id" required style="min-width:220px;">
+      <option value="">Select Item...</option>
+      {{range .AllItems}}
+      <option value="{{.ID}}">[{{.Code}}] {{.Name}} ({{.Quantity}} {{.Unit}})</option>
+      {{end}}
+    </select>
+    <input type="text" name="instance_code" placeholder="Instance code (optional)" style="width:160px;">
+    <input type="number" step="any" name="quantity" value="1" style="width:80px;" required>
+    <label style="font-size:12.5px;"><input type="checkbox" name="reusable" value="1" checked> Reusable</label>
+    <input type="text" name="pin_map_json" placeholder='Pin map JSON e.g. {"GPIO21":"BME280 SDA"}' style="min-width:220px; flex:1;">
+    <button type="submit" class="btn btn-sm btn-primary">+ Allocate</button>
+  </form>
+
+  {{if .BOM}}
+  <table>
+    <thead><tr><th>Item</th><th>Instance</th><th>Qty</th><th>Reusable</th><th>Status</th><th>GPIO Pin Map</th><th>Actions</th></tr></thead>
+    <tbody>
+      {{range .BOM}}
+      <tr>
+        <td><a href="/items/{{.ItemID}}" class="mono">{{.ItemCode}}</a> — <a href="/items/{{.ItemID}}">{{.ItemName}}</a></td>
+        <td class="mono">{{if .InstanceCode}}{{.InstanceCode}}{{else}}—{{end}}</td>
+        <td>{{.QuantityUsed}} {{.ItemUnit}}</td>
+        <td>{{if .Reusable}}Yes{{else}}Consumed{{end}}</td>
+        <td><span class="badge">{{.Status}}</span></td>
+        <td>
+          <form method="post" action="/project-items/{{.ID}}/pinmap" style="display:flex; gap:0.25rem;">
+            <input type="text" name="pin_map_json" value="{{.PinMapJSON}}" class="mono" style="font-size:12px; min-width:210px;">
+            <button type="submit" class="btn btn-sm">Save Pins</button>
+          </form>
+        </td>
+        <td>
+          {{if eq .Status "allocated"}}
+          <form method="post" action="/project-items/{{.ID}}/return">
+            <button type="submit" class="btn btn-sm">Return</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p style="color:var(--muted);">No parts allocated to this project yet.</p>
+  {{end}}
+</div>
+{{end}}

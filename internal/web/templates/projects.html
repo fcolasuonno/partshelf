@@ -1,0 +1,37 @@
+{{define "content"}}
+<div class="card">
+  <div class="card-header">
+    <h2>Projects &amp; Builds</h2>
+  </div>
+  <form method="post" action="/projects" class="toolbar">
+    <input type="text" name="code" placeholder="Code (auto PRJ-xxx)" style="width:140px;">
+    <input type="text" name="name" placeholder="Project name" required style="min-width:220px;">
+    <select name="status">
+      <option value="idea">idea</option>
+      <option value="active" selected>active</option>
+      <option value="deployed">deployed</option>
+      <option value="archived">archived</option>
+    </select>
+    <input type="text" name="notes" placeholder="Notes..." style="flex:1;">
+    <button type="submit" class="btn btn-primary btn-sm">+ Create Project</button>
+  </form>
+
+  {{if .Projects}}
+  <table>
+    <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Allocated Parts</th></tr></thead>
+    <tbody>
+      {{range .Projects}}
+      <tr>
+        <td class="mono"><a href="/projects/{{.ID}}">{{.Code}}</a></td>
+        <td><a href="/projects/{{.ID}}" style="font-weight:600;">{{.Name}}</a></td>
+        <td><span class="badge badge-blue">{{.Status}}</span></td>
+        <td>{{.ItemCount}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p style="color:var(--muted);">No projects yet.</p>
+  {{end}}
+</div>
+{{end}}

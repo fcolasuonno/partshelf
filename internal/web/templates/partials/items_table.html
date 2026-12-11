@@ -1,0 +1,82 @@
+<div id="items-table-container">
+  {{if .Items}}
+  <form id="batch-label-form" action="/labels/batch" method="post" target="_blank">
+    <div class="toolbar" style="justify-content: space-between;">
+      <span style="color: var(--muted); font-size: 12.5px;">Showing {{len .Items}} item(s)</span>
+      <div style="display:flex; gap:0.4rem; align-items:center;">
+        <select name="size" class="btn-sm">
+          <option value="50x30">50x30mm</option>
+          <option value="40x20">40x20mm</option>
+          <option value="25x25">25x25mm</option>
+        </select>
+        <button type="submit" class="btn btn-sm">Print Selected Labels (PDF)</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px;"><input type="checkbox" onclick="document.querySelectorAll('.item-chk').forEach(c => c.checked = this.checked)"></th>
+            <th style="width:48px;"></th>
+            <th>Code</th>
+            <th>Name / MPN</th>
+            <th>Type</th>
+            <th>Location</th>
+            <th>Stock</th>
+            <th>Quick +/-</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Items}}
+          <tr>
+            <td><input class="item-chk" type="checkbox" name="item_ids" value="{{.ID}}"></td>
+            <td>
+              {{if .PrimaryThumb}}
+              <img class="thumb" src="/media/{{.PrimaryThumb}}" alt="">
+              {{else}}
+              <div class="thumb" style="background:#f0f2f5; display:flex; align-items:center; justify-content:center; color:#999; font-size:10px;">—</div>
+              {{end}}
+            </td>
+            <td class="mono"><a href="/items/{{.ID}}">{{.Code}}</a></td>
+            <td>
+              <a href="/items/{{.ID}}" style="font-weight:600;">{{.Name}}</a>
+              {{if .SKUOrMPN}}<div class="mono" style="font-size:11.5px; color:var(--muted);">{{.SKUOrMPN}}</div>{{end}}
+              {{if .CategoryPath}}<div style="font-size:11.5px; color:var(--muted);">{{.CategoryPath}}</div>{{end}}
+              {{if .Tags}}
+              <div style="margin-top:2px;">
+                {{range .Tags}}<span class="badge">{{.}}</span> {{end}}
+              </div>
+              {{end}}
+            </td>
+            <td><span class="badge badge-blue">{{.ItemType}}</span></td>
+            <td>
+              {{if .LocationID}}
+              <a href="/locations/{{.LocationID}}" class="mono">{{.LocationCode}}</a>
+              <div style="font-size:11.5px; color:var(--muted);">{{.LocationPath}}</div>
+              {{else}}<span style="color:var(--muted);">—</span>{{end}}
+            </td>
+            <td id="stock-cell-{{.ID}}">
+              {{template "stock_badge.html" (dict "Item" .)}}
+            </td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-sm"
+                hx-post="/items/{{.ID}}/stock"
+                hx-vals='{"delta": -1}'
+                hx-target="#stock-cell-{{.ID}}"
+                hx-swap="innerHTML">-1</button>
+              <button type="button" class="btn btn-sm"
+                hx-post="/items/{{.ID}}/stock"
+                hx-vals='{"delta": 1}'
+                hx-target="#stock-cell-{{.ID}}"
+                hx-swap="innerHTML">+1</button>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </form>
+  {{else}}
+  <p style="color:var(--muted); padding:1rem 0;">No items match the current filter.</p>
+  {{end}}
+</div>

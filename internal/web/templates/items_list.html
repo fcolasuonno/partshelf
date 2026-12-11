@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="label">Total Items</div>
+    <div class="value">{{.Stats.TotalItems}}</div>
+  </div>
+  <div class="stat-card {{if gt .Stats.LowStockItems 0}}warn{{end}}">
+    <div class="label">Low Stock</div>
+    <div class="value">{{.Stats.LowStockItems}}</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Locations</div>
+    <div class="value">{{.Stats.TotalLocations}}</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">Active Projects</div>
+    <div class="value">{{.Stats.ActiveProjects}}</div>
+  </div>
+</div>
+
+<div class="card">
+  <form class="toolbar" hx-get="/items" hx-target="#items-table-container" hx-swap="outerHTML" hx-trigger="input delay:250ms from:#search-q, change">
+    <input id="search-q" type="text" name="q" value="{{.Filter.Query}}" placeholder="Search name, MPN, specs, notes..." style="min-width:240px; flex:1;">
+    <select name="type">
+      <option value="">All Types</option>
+      <option value="electronic" {{if eq .Filter.ItemType "electronic"}}selected{{end}}>Electronic</option>
+      <option value="tool" {{if eq .Filter.ItemType "tool"}}selected{{end}}>Tool</option>
+      <option value="consumable" {{if eq .Filter.ItemType "consumable"}}selected{{end}}>Consumable</option>
+      <option value="hardware" {{if eq .Filter.ItemType "hardware"}}selected{{end}}>Hardware</option>
+      <option value="other" {{if eq .Filter.ItemType "other"}}selected{{end}}>Other</option>
+    </select>
+    <select name="category_id">
+      <option value="">All Categories</option>
+      {{range .Categories}}
+      <option value="{{.ID}}">{{.FullPath}}</option>
+      {{end}}
+    </select>
+    <select name="location_id">
+      <option value="">All Locations</option>
+      {{range .Locations}}
+      <option value="{{.ID}}">[{{.Code}}] {{.FullPath}}</option>
+      {{end}}
+    </select>
+    <select name="tag">
+      <option value="">All Tags</option>
+      {{range .Tags}}
+      <option value="{{.Name}}" {{if eq $.Filter.Tag .Name}}selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+    <label style="display:flex; align-items:center; gap:0.3rem; font-size:13px;">
+      <input type="checkbox" name="low_stock" value="1" {{if .Filter.LowStockOnly}}checked{{end}}> Low Stock
+    </label>
+  </form>
+
+  {{template "items_table.html" .}}
+</div>
+{{end}}

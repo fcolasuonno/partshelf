@@ -1,0 +1,70 @@
+{{define "content"}}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2>Storage Locations</h2>
+    </div>
+    <form method="post" action="/locations" class="toolbar">
+      <select name="parent_id">
+        <option value="">(Root Location)</option>
+        {{range .Locations}}
+        <option value="{{.ID}}">{{.FullPath}}</option>
+        {{end}}
+      </select>
+      <input type="text" name="code" placeholder="Code e.g. B-04" style="width:110px;">
+      <input type="text" name="name" placeholder="Name e.g. Bin 04" required>
+      <button type="submit" class="btn btn-primary btn-sm">+ Add Location</button>
+    </form>
+
+    <table>
+      <thead><tr><th>Code</th><th>Path</th><th>Items</th><th>Label</th></tr></thead>
+      <tbody>
+        {{range .Locations}}
+        <tr>
+          <td class="mono"><a href="/locations/{{.ID}}">{{.Code}}</a></td>
+          <td><a href="/locations/{{.ID}}">{{.FullPath}}</a></td>
+          <td>{{.ItemCount}}</td>
+          <td>
+            <a class="btn btn-sm" href="/labels/location/{{.ID}}?format=pdf&size=50x30" target="_blank">PDF</a>
+            <a class="btn btn-sm" href="/labels/location/{{.ID}}?format=png&size=40x20" target="_blank">PNG</a>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Categories</h2>
+    </div>
+    <form method="post" action="/categories" class="toolbar">
+      <select name="parent_id">
+        <option value="">(Root Category)</option>
+        {{range .Categories}}
+        <option value="{{.ID}}">{{.FullPath}}</option>
+        {{end}}
+      </select>
+      <input type="text" name="name" placeholder="Category name" required>
+      <button type="submit" class="btn btn-primary btn-sm">+ Add Category</button>
+    </form>
+
+    <table>
+      <thead><tr><th>Path</th><th>Items</th><th></th></tr></thead>
+      <tbody>
+        {{range .Categories}}
+        <tr>
+          <td>{{.FullPath}}</td>
+          <td>{{.ItemCount}}</td>
+          <td>
+            <form method="post" action="/categories/{{.ID}}/delete" onsubmit="return confirm('Delete category?');">
+              <button type="submit" class="btn btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

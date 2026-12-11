@@ -1,0 +1,130 @@
+{{define "content"}}
+<div class="card" x-data="{
+  itemType: '{{.Item.ItemType}}',
+  specsText: {{printf "%q" (prettyJSON .Item.SpecsJSON)}},
+  applySpecTemplate(kind) {
+    const templates = {
+      mcu: { chip_family: 'ESP32-S3', flash_size: '16MB', psram_size: '8MB', logic_voltage: '3.3V', interface: 'WiFi/BLE/USB', external_tool_url: '' },
+      sensor: { chip_family: '', interface: 'I2C', i2c_address: '0x76', logic_voltage: '3.3V' },
+      display: { interface: 'SPI', resolution: '240x240', driver: 'ST7789', logic_voltage: '3.3V' },
+      power: { input_voltage: '5-24V', output_voltage: '3.3V', max_current: '1A' }
+    };
+    if (templates[kind]) {
+      this.specsText = JSON.stringify(templates[kind], null, 2);
+    }
+  }
+}">
+  <div class="card-header">
+    <h2>{{if .IsNew}}New Inventory Item{{else}}Edit {{.Item.Code}} — {{.Item.Name}}{{end}}</h2>
+    <a class="btn btn-sm" href="{{if .IsNew}}/items{{else}}/items/{{.Item.ID}}{{end}}">Cancel</a>
+  </div>
+
+  <form method="post" action="{{if .IsNew}}/items{{else}}/items/{{.Item.ID}}{{end}}">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>Name *</label>
+        <input type="text" name="name" value="{{.Item.Name}}" required>
+      </div>
+      <div class="form-field">
+        <label>Item Code (auto if blank)</label>
+        <input type="text" name="code" value="{{.Item.Code}}" placeholder="ITM-00001">
+      </div>
+      <div class="form-field">
+        <label>SKU / MPN</label>
+        <input type="text" name="sku_or_mpn" value="{{.Item.SKUOrMPN}}">
+      </div>
+      <div class="form-field">
+        <label>Type</label>
+        <select name="item_type" x-model="itemType">
+          <option value="electronic">Electronic</option>
+          <option value="tool">Tool</option>
+          <option value="consumable">Consumable</option>
+          <option value="hardware">Hardware</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Category</label>
+        <select name="category_id">
+          <option value="">— None —</option>
+          {{range .Categories}}
+          <option value="{{.ID}}" {{if eq .ID (derefInt64 $.Item.CategoryID)}}selected{{end}}>{{.FullPath}}</option>
+          {{end}}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Location</label>
+        <select name="location_id">
+          <option value="">— None —</option>
+          {{range .Locations}}
+          <option value="{{.ID}}" {{if eq .ID (derefInt64 $.Item.LocationID)}}selected{{end}}>[{{.Code}}] {{.FullPath}}</option>
+          {{end}}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Quantity</label>
+        <input type="number" step="any" name="quantity" value="{{.Item.Quantity}}">
+      </div>
+      <div class="form-field">
+        <label>Unit</label>
+        <input type="text" name="unit" value="{{.Item.Unit}}" placeholder="pcs, m, g">
+      </div>
+      <div class="form-field">
+        <label>Min Quantity (Low Stock Alert)</label>
+        <input type="number" step="any" name="min_quantity" value="{{.Item.MinQuantity}}">
+      </div>
+      <div class="form-field">
+        <label>Unit Cost</label>
+        <input type="number" step="any" name="unit_cost" value="{{derefFloat .Item.UnitCost}}">
+      </div>
+      <div class="form-field">
+        <label>Currency</label>
+        <input type="text" name="currency" value="{{.Item.Currency}}">
+      </div>
+      <div class="form-field">
+        <label>Supplier</label>
+        <input type="text" name="supplier" value="{{.Item.Supplier}}">
+      </div>
+      <div class="form-field">
+        <label>Purchase URL</label>
+        <input type="url" name="purchase_url" value="{{.Item.PurchaseURL}}">
+      </div>
+      <div class="form-field">
+        <label>Tags (comma-separated)</label>
+        <input type="text" name="tags" value="{{join .Item.Tags ", "}}" placeholder="esp32, wifi, 3.3v">
+      </div>
+      <div class="form-field">
+        <label>Apply Pinout Template (optional)</label>
+        <select name="pinout_template">
+          <option value="">— Keep / None —</option>
+          {{range .PinoutTemplates}}
+          <option value="{{.Key}}">{{.Name}}</option>
+          {{end}}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-field" style="margin-top:0.9rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
+        <label style="margin:0;">Structured Specs JSON</label>
+        <div style="display:flex; gap:0.3rem;" x-show="itemType === 'electronic'">
+          <button type="button" class="btn btn-sm" @click="applySpecTemplate('mcu')">MCU Template</button>
+          <button type="button" class="btn btn-sm" @click="applySpecTemplate('sensor')">Sensor Template</button>
+          <button type="button" class="btn btn-sm" @click="applySpecTemplate('display')">Display Template</button>
+          <button type="button" class="btn btn-sm" @click="applySpecTemplate('power')">Power Template</button>
+        </div>
+      </div>
+      <textarea name="specs_json" rows="5" x-model="specsText"></textarea>
+    </div>
+
+    <div class="form-field" style="margin-top:0.75rem;">
+      <label>Notes</label>
+      <textarea name="notes" rows="3" style="font-family:inherit;">{{.Item.Notes}}</textarea>
+    </div>
+
+    <div style="margin-top:1rem;">
+      <button type="submit" class="btn btn-primary">{{if .IsNew}}Create Item{{else}}Save Changes{{end}}</button>
+    </div>
+  </form>
+</div>
+{{end}}

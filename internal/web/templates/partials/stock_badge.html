@@ -1,0 +1,5 @@
+{{if isLowStock .Item.Quantity .Item.MinQuantity}}
+<span class="badge badge-danger">{{.Item.Quantity}} {{.Item.Unit}} (Low)</span>
+{{else}}
+<span class="badge badge-ok">{{.Item.Quantity}} {{.Item.Unit}}</span>
+{{end}}

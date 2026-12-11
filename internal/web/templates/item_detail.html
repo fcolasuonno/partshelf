@@ -1,0 +1,271 @@
+{{define "content"}}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="mono badge">{{.Item.Code}}</span>
+      <span class="badge badge-blue">{{.Item.ItemType}}</span>
+      <h2 style="display:inline; margin-left:0.4rem;">{{.Item.Name}}</h2>
+    </div>
+    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
+      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=pdf&size=50x30" target="_blank">Label PDF (50x30)</a>
+      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=png&size=40x20" target="_blank">Label PNG (40x20)</a>
+      <a class="btn btn-sm" href="/items/{{.Item.ID}}/edit">Edit</a>
+      <form method="post" action="/items/{{.Item.ID}}/delete" onsubmit="return confirm('Delete this item?');" style="display:inline;">
+        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <table>
+        <tr><th style="width:130px;">SKU / MPN</th><td class="mono">{{if .Item.SKUOrMPN}}{{.Item.SKUOrMPN}}{{else}}—{{end}}</td></tr>
+        <tr><th>Category</th><td>{{if .Item.CategoryPath}}{{.Item.CategoryPath}}{{else}}—{{end}}</td></tr>
+        <tr><th>Location</th><td>
+          {{if .Item.LocationID}}
+          <a href="/locations/{{.Item.LocationID}}" class="mono">{{.Item.LocationCode}}</a> — {{.Item.LocationPath}}
+          {{else}}—{{end}}
+        </td></tr>
+        <tr><th>Stock</th><td>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <span id="detail-stock-badge">{{template "stock_badge.html" (dict "Item" .Item)}}</span>
+            <button type="button" class="btn btn-sm" hx-post="/items/{{.Item.ID}}/stock" hx-vals='{"delta": -1}' hx-target="#detail-stock-badge">-1</button>
+            <button type="button" class="btn btn-sm" hx-post="/items/{{.Item.ID}}/stock" hx-vals='{"delta": 1}' hx-target="#detail-stock-badge">+1</button>
+            <form hx-post="/items/{{.Item.ID}}/stock" hx-target="#detail-stock-badge" style="display:inline-flex; gap:0.25rem;">
+              <input type="number" step="any" name="delta" placeholder="+/- qty" style="width:78px;" required>
+              <button type="submit" class="btn btn-sm">Apply</button>
+            </form>
+          </div>
+          {{if gt .Item.MinQuantity 0.0}}<div style="font-size:12px; color:var(--muted); margin-top:2px;">Min alert: {{.Item.MinQuantity}} {{.Item.Unit}}</div>{{end}}
+        </td></tr>
+        <tr><th>Cost / Supplier</th><td>
+          {{if .Item.UnitCost}}{{.Item.Currency}} {{derefFloat .Item.UnitCost}}{{else}}—{{end}}
+          {{if .Item.Supplier}} · {{.Item.Supplier}}{{end}}
+          {{if .Item.PurchaseURL}} · <a href="{{.Item.PurchaseURL}}" target="_blank" rel="noopener">Buy Link ↗</a>{{end}}
+        </td></tr>
+        <tr><th>Tags</th><td>
+          {{if .Item.Tags}}{{range .Item.Tags}}<span class="badge">{{.}}</span> {{end}}{{else}}—{{end}}
+        </td></tr>
+        {{if .Item.Notes}}<tr><th>Notes</th><td style="white-space:pre-wrap;">{{.Item.Notes}}</td></tr>{{end}}
+      </table>
+    </div>
+
+    <div>
+      <h3 style="margin-top:0;">Hardware &amp; Technical Specs</h3>
+      {{$specs := parseSpecs .Item.SpecsJSON}}
+      {{if $specs}}
+      <table>
+        {{range $k, $v := $specs}}
+        <tr>
+          <th style="width:150px;">{{$k}}</th>
+          <td class="mono">
+            {{if eq $k "external_tool_url"}}
+              {{if $v}}<a href="{{$v}}" target="_blank" rel="noopener">{{$v}} ↗</a>{{else}}—{{end}}
+            {{else}}{{$v}}{{end}}
+          </td>
+        </tr>
+        {{end}}
+      </table>
+      {{else}}
+      <p style="color:var(--muted);">No structured specs recorded.</p>
+      {{end}}
+    </div>
+  </div>
+</div>
+
+<!-- Pinout Explorer -->
+<div class="card">
+  <div class="card-header">
+    <h3>Interactive Pinout Explorer</h3>
+    <form method="post" action="/items/{{.Item.ID}}/pinout" style="display:flex; gap:0.4rem; align-items:center;">
+      <select name="template" class="btn-sm">
+        <option value="">Assign Built-in Pinout...</option>
+        {{range .PinoutTemplates}}
+        <option value="{{.Key}}">{{.Name}}</option>
+        {{end}}
+      </select>
+      <button type="submit" class="btn btn-sm">Apply Template</button>
+    </form>
+  </div>
+
+  {{if .Pinout}}
+  <div x-data='{
+    filter: "ALL",
+    selected: null,
+    pins: {{.Item.PinoutJSON}},
+    matches(p) {
+      if (this.filter === "ALL") return true;
+      if (this.filter === "STRAPPING") return !!p.strapping;
+      if (this.filter === "RESERVED") return !!p.reserved;
+      return (p.functions || []).some(f => f.toUpperCase().includes(this.filter));
+    }
+  }'>
+    <div class="toolbar">
+      <strong style="margin-right:0.4rem;">{{.Pinout.BoardName}}</strong>
+      <template x-for="f in ['ALL','SPI','I2C','UART','ADC','PWM','STRAPPING','RESERVED']" :key="f">
+        <button type="button" class="btn btn-sm"
+          :class="filter === f ? 'btn-primary' : ''"
+          @click="filter = f" x-text="f"></button>
+      </template>
+    </div>
+
+    <div class="pinout-board">
+      <div class="pin-col">
+        <template x-for="p in pins.pins.filter(x => x.side === 'left').sort((a,b) => a.index - b.index)" :key="p.side + '-' + p.index + '-' + p.pin">
+          <div class="pin-row"
+               :class="{'strapping': p.strapping, 'reserved': p.reserved, 'highlighted': selected && selected.pin === p.pin, 'dimmed': !matches(p)}"
+               @click="selected = p" @mouseenter="selected = p">
+            <span class="mono" style="font-weight:700;" x-text="p.pin"></span>
+            <div class="pin-funcs">
+              <template x-for="fn in (p.functions || [])" :key="fn">
+                <span class="pin-func" x-text="fn"></span>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <div class="pinout-chip" x-text="pins.board_name"></div>
+
+      <div class="pin-col">
+        <template x-for="p in pins.pins.filter(x => x.side === 'right').sort((a,b) => a.index - b.index)" :key="p.side + '-' + p.index + '-' + p.pin">
+          <div class="pin-row"
+               :class="{'strapping': p.strapping, 'reserved': p.reserved, 'highlighted': selected && selected.pin === p.pin, 'dimmed': !matches(p)}"
+               @click="selected = p" @mouseenter="selected = p">
+            <div class="pin-funcs">
+              <template x-for="fn in (p.functions || [])" :key="fn">
+                <span class="pin-func" x-text="fn"></span>
+              </template>
+            </div>
+            <span class="mono" style="font-weight:700;" x-text="p.pin"></span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div x-show="selected" class="card" style="margin-top:0.75rem; margin-bottom:0; background:#f9fafb;">
+      <strong class="mono" x-text="selected?.pin"></strong>
+      <span class="badge" x-show="selected?.strapping">Strapping Pin</span>
+      <span class="badge badge-danger" x-show="selected?.reserved">Reserved</span>
+      <span class="badge badge-blue" x-show="selected?.pull" x-text="'Pull: ' + selected?.pull"></span>
+      <div style="margin-top:0.3rem; font-size:13px;" x-text="'Functions: ' + (selected?.functions || []).join(', ')"></div>
+      <div x-show="selected?.warning" style="margin-top:0.3rem; color:var(--warn); font-weight:500;" x-text="'⚠ ' + selected?.warning"></div>
+    </div>
+  </div>
+  {{else}}
+  <p style="color:var(--muted);">No pinout attached yet. Select a built-in MCU template above to enable the interactive Pinout Explorer.</p>
+  {{end}}
+</div>
+
+<!-- Tracked Instances -->
+<div class="card">
+  <div class="card-header">
+    <h3>Tracked Instances ({{len .Instances}})</h3>
+  </div>
+  {{if .Instances}}
+  <table>
+    <thead><tr><th>Code</th><th>Label</th><th>Status</th><th>Project</th><th>Board Info</th><th>Actions</th></tr></thead>
+    <tbody>
+      {{range .Instances}}
+      <tr id="instance-{{.ID}}">
+        <td class="mono"><a href="/labels/instance/{{.ID}}?format=pdf&size=40x20" target="_blank" title="Print label">{{.InstanceCode}}</a></td>
+        <td>{{.Label}}</td>
+        <td><span class="badge">{{.Status}}</span></td>
+        <td>{{if .ProjectID}}<a href="/projects/{{.ProjectID}}">{{.ProjectCode}} — {{.ProjectName}}</a>{{else}}—{{end}}</td>
+        <td class="mono" style="font-size:11.5px;">{{.BoardInfoJSON}}</td>
+        <td>
+          <form method="post" action="/instances/{{.ID}}/status" style="display:inline-flex; gap:0.25rem;">
+            <select name="status" class="btn-sm">
+              <option value="in_stock" {{if eq .Status "in_stock"}}selected{{end}}>in_stock</option>
+              <option value="in_use" {{if eq .Status "in_use"}}selected{{end}}>in_use</option>
+              <option value="faulty" {{if eq .Status "faulty"}}selected{{end}}>faulty</option>
+              <option value="retired" {{if eq .Status "retired"}}selected{{end}}>retired</option>
+            </select>
+            <button type="submit" class="btn btn-sm">Set</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{end}}
+
+  <form method="post" action="/items/{{.Item.ID}}/instances" class="toolbar" style="margin-top:0.75rem;">
+    <input type="text" name="instance_code" placeholder="Instance code (auto BRD-xxx)">
+    <input type="text" name="label" placeholder="Label (e.g. Lab Node 1)">
+    <input type="text" name="board_info_json" placeholder='Board JSON e.g. {"mac":"AA:BB","flash":"16MB"}' style="min-width:240px; flex:1;">
+    <button type="submit" class="btn btn-sm btn-primary">+ Add Instance</button>
+  </form>
+</div>
+
+<div class="grid-2">
+  <!-- Used In Projects -->
+  <div class="card">
+    <div class="card-header"><h3>Used In Projects</h3></div>
+    {{if .UsedIn}}
+    <table>
+      <thead><tr><th>Project</th><th>Qty</th><th>Status</th></tr></thead>
+      <tbody>
+        {{range .UsedIn}}
+        <tr>
+          <td><a href="/projects/{{.ProjectID}}">{{.ProjectCode}} — {{.ProjectName}}</a></td>
+          <td>{{.QuantityUsed}} {{.ItemUnit}}</td>
+          <td><span class="badge">{{.Status}}</span></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p style="color:var(--muted);">Not allocated to any projects.</p>
+    {{end}}
+  </div>
+
+  <!-- Attachments -->
+  <div class="card">
+    <div class="card-header"><h3>Attachments &amp; Media</h3></div>
+    {{if .Attachments}}
+    <div class="gallery" style="margin-bottom:0.75rem;">
+      {{range .Attachments}}
+      <div class="gallery-item">
+        {{if eq .Kind "image"}}
+        <a href="/media/{{.RelPath}}" target="_blank"><img src="/media/{{if .ThumbPath}}{{.ThumbPath}}{{else}}{{.RelPath}}{{end}}" alt="{{.Filename}}"></a>
+        {{else}}
+        <a href="/media/{{.RelPath}}" target="_blank" style="display:block; padding:1.5rem 0;">📄 {{.Kind}}</a>
+        {{end}}
+        <div style="font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:4px;">{{.Filename}}</div>
+        <form method="post" action="/attachments/{{.ID}}/delete" style="margin-top:4px;">
+          <button type="submit" class="btn btn-sm">Remove</button>
+        </form>
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+    <form method="post" action="/items/{{.Item.ID}}/attachments" enctype="multipart/form-data" class="toolbar">
+      <input type="file" name="file" required>
+      <label style="font-size:12px;"><input type="checkbox" name="is_primary" value="1"> Primary</label>
+      <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+    </form>
+  </div>
+</div>
+
+<!-- Stock Audit Ledger -->
+<div class="card">
+  <div class="card-header"><h3>Recent Stock Ledger</h3></div>
+  {{if .Ledger}}
+  <table>
+    <thead><tr><th>Date</th><th>Delta</th><th>Reason</th></tr></thead>
+    <tbody>
+      {{range .Ledger}}
+      <tr>
+        <td class="mono" style="font-size:12px;">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        <td class="mono">{{if gt .Delta 0.0}}+{{end}}{{.Delta}}</td>
+        <td><span class="badge">{{.Reason}}</span></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p style="color:var(--muted);">No stock movements logged yet.</p>
+  {{end}}
+</div>
+{{end}}

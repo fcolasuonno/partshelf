@@ -1,0 +1,36 @@
+{{define "content"}}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="mono badge">{{.Location.Code}}</span>
+      <h2 style="display:inline; margin-left:0.4rem;">{{.Location.FullPath}}</h2>
+    </div>
+    <div style="display:flex; gap:0.4rem;">
+      <a class="btn btn-sm" href="/labels/location/{{.Location.ID}}?format=pdf&size=50x30" target="_blank">Print Label PDF</a>
+      <form method="post" action="/locations/{{.Location.ID}}/delete" onsubmit="return confirm('Delete this location?');">
+        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+      </form>
+    </div>
+  </div>
+
+  <form method="post" action="/locations/{{.Location.ID}}/edit" class="toolbar">
+    <input type="text" name="code" value="{{.Location.Code}}" style="width:110px;" required>
+    <input type="text" name="name" value="{{.Location.Name}}" required>
+    <select name="parent_id">
+      <option value="">(Root)</option>
+      {{range .Locations}}
+      {{if ne .ID $.Location.ID}}
+      <option value="{{.ID}}" {{if eq .ID (derefInt64 $.Location.ParentID)}}selected{{end}}>{{.FullPath}}</option>
+      {{end}}
+      {{end}}
+    </select>
+    <input type="text" name="notes" value="{{.Location.Notes}}" placeholder="Notes..." style="flex:1;">
+    <button type="submit" class="btn btn-sm btn-primary">Save Location</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>Items in {{.Location.Code}}</h3></div>
+  {{template "items_table.html" .}}
+</div>
+{{end}}

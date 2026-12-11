@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PartShelf — Inventory & Hardware Reference</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js"></script>
+  <script defer src="/static/alpine.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">PartShelf</a>
+    <nav>
+      <a href="/items" class="{{if eq .Nav "items"}}active{{end}}">Inventory</a>
+      <a href="/locations" class="{{if eq .Nav "locations"}}active{{end}}">Locations &amp; Categories</a>
+      <a href="/projects" class="{{if eq .Nav "projects"}}active{{end}}">Projects</a>
+      <a href="/items/new" class="btn btn-primary btn-sm">+ New Item</a>
+    </nav>
+    <form class="scan-form" action="/scan" method="get">
+      <input id="global-scan-input" type="text" name="q" placeholder="Scan code or search ( / )" autocomplete="off">
+      <button class="btn btn-sm" type="submit">Go</button>
+    </form>
+  </header>
+
+  <main class="container">
+    {{template "content" .}}
+  </main>
+
+  <script>
+    document.addEventListener('keydown', function(e) {
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        var el = document.getElementById('global-scan-input');
+        if (el) { el.focus(); el.select(); }
+      }
+    });
+  </script>
+</body>
+</html>
