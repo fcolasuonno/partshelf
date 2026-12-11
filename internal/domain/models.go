@@ -89,11 +89,9 @@ func (i *Item) Validate() error {
 	if strings.TrimSpace(i.Name) == "" {
 		return errors.New("item name is required")
 	}
+	i.ItemType = strings.ToLower(strings.TrimSpace(i.ItemType))
 	if i.ItemType == "" {
 		i.ItemType = "electronic"
-	}
-	if !ValidItemTypes[i.ItemType] {
-		return errors.New("invalid item_type")
 	}
 	if i.Unit == "" {
 		i.Unit = "pcs"

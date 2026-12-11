@@ -38,7 +38,15 @@ func Open(dbPath string) (*sql.DB, error) {
 		return nil, err
 	}
 
+	if _, err := conn.Exec("PRAGMA foreign_keys = OFF;"); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
 	if err := migrate(conn); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if _, err := conn.Exec("PRAGMA foreign_keys = ON;"); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}

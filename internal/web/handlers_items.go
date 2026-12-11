@@ -45,6 +45,7 @@ func (s *Server) handleItemsList(w http.ResponseWriter, r *http.Request) {
 	locs, _ := s.locs.List(ctx)
 	cats, _ := s.cats.List(ctx)
 	tags, _ := s.tags.List(ctx)
+	types, _ := s.types.List(ctx)
 
 	s.renderPage(w, "items_list.html", map[string]any{
 		"Nav":        "items",
@@ -53,6 +54,7 @@ func (s *Server) handleItemsList(w http.ResponseWriter, r *http.Request) {
 		"Locations":  locs,
 		"Categories": cats,
 		"Tags":       tags,
+		"Types":      types,
 		"Filter":     filter,
 	})
 }
@@ -61,12 +63,14 @@ func (s *Server) handleItemNewForm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	locs, _ := s.locs.List(ctx)
 	cats, _ := s.cats.List(ctx)
+	types, _ := s.types.List(ctx)
 	s.renderPage(w, "item_form.html", map[string]any{
 		"Nav":             "items",
 		"IsNew":           true,
 		"Item":            &domain.Item{ItemType: "electronic", Unit: "pcs", Currency: "GBP", SpecsJSON: "{}"},
 		"Locations":       locs,
 		"Categories":      cats,
+		"Types":           types,
 		"PinoutTemplates": service.ListPinoutTemplates(),
 	})
 }
@@ -85,12 +89,14 @@ func (s *Server) handleItemEditForm(w http.ResponseWriter, r *http.Request) {
 	}
 	locs, _ := s.locs.List(ctx)
 	cats, _ := s.cats.List(ctx)
+	types, _ := s.types.List(ctx)
 	s.renderPage(w, "item_form.html", map[string]any{
 		"Nav":             "items",
 		"IsNew":           false,
 		"Item":            item,
 		"Locations":       locs,
 		"Categories":      cats,
+		"Types":           types,
 		"PinoutTemplates": service.ListPinoutTemplates(),
 	})
 }
@@ -178,6 +184,7 @@ func (s *Server) handleItemDetail(w http.ResponseWriter, r *http.Request) {
 	atts, _ := s.atts.ListByEntity(ctx, "item", id)
 	ledger, _ := s.items.ListLedger(ctx, id, 15)
 	locs, _ := s.locs.List(ctx)
+	allProjects, _ := s.projects.List(ctx)
 
 	var pinoutDef *domain.PinoutDefinition
 	if item.PinoutJSON != nil && strings.TrimSpace(*item.PinoutJSON) != "" {
@@ -194,6 +201,7 @@ func (s *Server) handleItemDetail(w http.ResponseWriter, r *http.Request) {
 		"Attachments":     atts,
 		"Ledger":          ledger,
 		"Locations":       locs,
+		"Projects":        allProjects,
 		"Pinout":          pinoutDef,
 		"PinoutTemplates": service.ListPinoutTemplates(),
 	})
@@ -267,6 +275,46 @@ func (s *Server) handleItemPinoutUpdate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	http.Redirect(w, r, "/items/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+func (s *Server) handleItemCreateProject(w http.ResponseWriter, r *http.Request) {
+	itemID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	_ = r.ParseForm()
+	qty, _ := strconv.ParseFloat(r.FormValue("quantity"), 64)
+	if qty <= 0 {
+		qty = 1
+	}
+	reusable := r.FormValue("reusable") == "1" || r.FormValue("reusable") == "on"
+
+	var projectID int64
+	if existingID, err := strconv.ParseInt(r.FormValue("existing_project_id"), 10, 64); err == nil && existingID > 0 {
+		projectID = existingID
+	} else {
+		p := &domain.Project{
+			Name:   strings.TrimSpace(r.FormValue("project_name")),
+			Status: strings.TrimSpace(r.FormValue("status")),
+			Notes:  strings.TrimSpace(r.FormValue("notes")),
+		}
+		if p.Name == "" {
+			http.Error(w, "project_name or existing_project_id is required", http.StatusBadRequest)
+			return
+		}
+		if err := s.projects.Create(r.Context(), nil, p); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		projectID = p.ID
+	}
+
+	if _, err := s.invSvc.AllocateToProject(r.Context(), projectID, itemID, nil, qty, reusable, "{}", ""); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/projects/"+strconv.FormatInt(projectID, 10), http.StatusSeeOther)
 }
 
 func (s *Server) handleInstanceCreate(w http.ResponseWriter, r *http.Request) {

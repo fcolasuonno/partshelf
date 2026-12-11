@@ -34,14 +34,13 @@
         <input type="text" name="sku_or_mpn" value="{{.Item.SKUOrMPN}}">
       </div>
       <div class="form-field">
-        <label>Type</label>
-        <select name="item_type" x-model="itemType">
-          <option value="electronic">Electronic</option>
-          <option value="tool">Tool</option>
-          <option value="consumable">Consumable</option>
-          <option value="hardware">Hardware</option>
-          <option value="other">Other</option>
-        </select>
+        <label>Type (select or type new)</label>
+        <input type="text" name="item_type" list="item-types-list" x-model="itemType" placeholder="electronic">
+        <datalist id="item-types-list">
+          {{range .Types}}
+          <option value="{{.Name}}">
+          {{end}}
+        </datalist>
       </div>
       <div class="form-field">
         <label>Category</label>

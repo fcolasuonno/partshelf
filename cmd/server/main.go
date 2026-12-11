@@ -42,6 +42,7 @@ func main() {
 	defer conn.Close()
 
 	tags := repository.NewTagRepo(conn)
+	types := repository.NewItemTypeRepo(conn)
 	items := repository.NewItemRepo(conn, tags)
 	locs := repository.NewLocationRepo(conn)
 	cats := repository.NewCategoryRepo(conn)
@@ -64,7 +65,7 @@ func main() {
 		return
 	}
 
-	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, instances, projects, atts, invSvc, mediaSvc, labelSvc, mcpSrv)
+	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, types, instances, projects, atts, invSvc, mediaSvc, labelSvc, mcpSrv)
 	if err != nil {
 		log.Fatalf("init web server: %v", err)
 	}

@@ -3,7 +3,7 @@
   <div class="card-header">
     <div>
       <span class="mono badge">{{.Item.Code}}</span>
-      <span class="badge badge-blue">{{.Item.ItemType}}</span>
+      <a href="/items?type={{.Item.ItemType}}" class="badge badge-blue">{{.Item.ItemType}}</a>
       <h2 style="display:inline; margin-left:0.4rem;">{{.Item.Name}}</h2>
     </div>
     <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
@@ -20,7 +20,7 @@
     <div>
       <table>
         <tr><th style="width:130px;">SKU / MPN</th><td class="mono">{{if .Item.SKUOrMPN}}{{.Item.SKUOrMPN}}{{else}}—{{end}}</td></tr>
-        <tr><th>Category</th><td>{{if .Item.CategoryPath}}{{.Item.CategoryPath}}{{else}}—{{end}}</td></tr>
+        <tr><th>Category</th><td>{{if .Item.CategoryID}}<a href="/items?category_id={{.Item.CategoryID}}">{{.Item.CategoryPath}}</a>{{else if .Item.CategoryPath}}{{.Item.CategoryPath}}{{else}}—{{end}}</td></tr>
         <tr><th>Location</th><td>
           {{if .Item.LocationID}}
           <a href="/locations/{{.Item.LocationID}}" class="mono">{{.Item.LocationCode}}</a> — {{.Item.LocationPath}}
@@ -44,7 +44,7 @@
           {{if .Item.PurchaseURL}} · <a href="{{.Item.PurchaseURL}}" target="_blank" rel="noopener">Buy Link ↗</a>{{end}}
         </td></tr>
         <tr><th>Tags</th><td>
-          {{if .Item.Tags}}{{range .Item.Tags}}<span class="badge">{{.}}</span> {{end}}{{else}}—{{end}}
+          {{if .Item.Tags}}{{range .Item.Tags}}<a href="/items?tag={{.}}" class="badge">{{.}}</a> {{end}}{{else}}—{{end}}
         </td></tr>
         {{if .Item.Notes}}<tr><th>Notes</th><td style="white-space:pre-wrap;">{{.Item.Notes}}</td></tr>{{end}}
       </table>
@@ -218,6 +218,24 @@
     {{else}}
     <p style="color:var(--muted);">Not allocated to any projects.</p>
     {{end}}
+
+    <form method="post" action="/items/{{.Item.ID}}/create-project" style="margin-top:0.75rem; border-top:1px solid #eaeef2; padding-top:0.75rem;">
+      <div style="font-size:12px; font-weight:600; color:var(--muted); margin-bottom:0.4rem;">Add to Existing or Create New Project</div>
+      <div class="toolbar" style="margin-bottom:0.4rem;">
+        <select name="existing_project_id" style="min-width:170px;">
+          <option value="">+ Create New Project...</option>
+          {{range .Projects}}
+          <option value="{{.ID}}">[{{.Code}}] {{.Name}}</option>
+          {{end}}
+        </select>
+        <input type="text" name="project_name" placeholder="New project name (if creating)" style="flex:1; min-width:170px;">
+      </div>
+      <div class="toolbar" style="margin-bottom:0;">
+        <input type="number" step="any" name="quantity" value="1" style="width:75px;" required>
+        <label style="font-size:12.5px;"><input type="checkbox" name="reusable" value="1" checked> Reusable</label>
+        <button type="submit" class="btn btn-sm btn-primary">Allocate / Create Project</button>
+      </div>
+    </form>
   </div>
 
   <!-- Attachments -->

@@ -23,22 +23,20 @@
     <input id="search-q" type="text" name="q" value="{{.Filter.Query}}" placeholder="Search name, MPN, specs, notes..." style="min-width:240px; flex:1;">
     <select name="type">
       <option value="">All Types</option>
-      <option value="electronic" {{if eq .Filter.ItemType "electronic"}}selected{{end}}>Electronic</option>
-      <option value="tool" {{if eq .Filter.ItemType "tool"}}selected{{end}}>Tool</option>
-      <option value="consumable" {{if eq .Filter.ItemType "consumable"}}selected{{end}}>Consumable</option>
-      <option value="hardware" {{if eq .Filter.ItemType "hardware"}}selected{{end}}>Hardware</option>
-      <option value="other" {{if eq .Filter.ItemType "other"}}selected{{end}}>Other</option>
+      {{range .Types}}
+      <option value="{{.Name}}" {{if eq $.Filter.ItemType .Name}}selected{{end}}>{{.Name}} ({{.ItemCount}})</option>
+      {{end}}
     </select>
     <select name="category_id">
       <option value="">All Categories</option>
       {{range .Categories}}
-      <option value="{{.ID}}">{{.FullPath}}</option>
+      <option value="{{.ID}}" {{if eq .ID (derefInt64 $.Filter.CategoryID)}}selected{{end}}>{{.FullPath}}</option>
       {{end}}
     </select>
     <select name="location_id">
       <option value="">All Locations</option>
       {{range .Locations}}
-      <option value="{{.ID}}">[{{.Code}}] {{.FullPath}}</option>
+      <option value="{{.ID}}" {{if eq .ID (derefInt64 $.Filter.LocationID)}}selected{{end}}>[{{.Code}}] {{.FullPath}}</option>
       {{end}}
     </select>
     <select name="tag">

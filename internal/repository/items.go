@@ -178,6 +178,8 @@ func (r *ItemRepo) Create(ctx context.Context, tx DBTX, item *domain.Item, tags 
 		item.Code = code
 	}
 
+	_, _ = tx.ExecContext(ctx, `INSERT OR IGNORE INTO item_types (name) VALUES (?)`, item.ItemType)
+
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO items (
 			code, sku_or_mpn, name, item_type, category_id, location_id,
@@ -219,6 +221,7 @@ func (r *ItemRepo) Update(ctx context.Context, tx DBTX, item *domain.Item, tags 
 	if err := item.Validate(); err != nil {
 		return fmt.Errorf("%w: %v", domain.ErrInvalid, err)
 	}
+	_, _ = tx.ExecContext(ctx, `INSERT OR IGNORE INTO item_types (name) VALUES (?)`, item.ItemType)
 	res, err := tx.ExecContext(ctx, `
 		UPDATE items SET
 			code = ?, sku_or_mpn = ?, name = ?, item_type = ?, category_id = ?, location_id = ?,

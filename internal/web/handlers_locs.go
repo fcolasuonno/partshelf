@@ -49,10 +49,12 @@ func (s *Server) handleLocationsList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	locs, _ := s.locs.List(ctx)
 	cats, _ := s.cats.List(ctx)
+	types, _ := s.types.List(ctx)
 	s.renderPage(w, "locations.html", map[string]any{
 		"Nav":        "locations",
 		"Locations":  locs,
 		"Categories": cats,
+		"Types":      types,
 	})
 }
 
@@ -161,6 +163,29 @@ func (s *Server) handleCategoryDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.cats.Delete(r.Context(), nil, id); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	http.Redirect(w, r, "/locations", http.StatusSeeOther)
+}
+
+func (s *Server) handleItemTypeCreate(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	name := strings.TrimSpace(r.FormValue("name"))
+	if err := s.types.Ensure(r.Context(), nil, name); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/locations", http.StatusSeeOther)
+}
+
+func (s *Server) handleItemTypeDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := s.types.Delete(r.Context(), id); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}

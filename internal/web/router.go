@@ -24,6 +24,7 @@ type Server struct {
 	locs      *repository.LocationRepo
 	cats      *repository.CategoryRepo
 	tags      *repository.TagRepo
+	types     *repository.ItemTypeRepo
 	instances *repository.InstanceRepo
 	projects  *repository.ProjectRepo
 	atts      *repository.AttachmentRepo
@@ -42,6 +43,7 @@ func NewServer(
 	locs *repository.LocationRepo,
 	cats *repository.CategoryRepo,
 	tags *repository.TagRepo,
+	types *repository.ItemTypeRepo,
 	instances *repository.InstanceRepo,
 	projects *repository.ProjectRepo,
 	atts *repository.AttachmentRepo,
@@ -56,6 +58,7 @@ func NewServer(
 		locs:      locs,
 		cats:      cats,
 		tags:      tags,
+		types:     types,
 		instances: instances,
 		projects:  projects,
 		atts:      atts,
@@ -190,6 +193,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /items/{id}/delete", s.handleItemDelete)
 	mux.HandleFunc("POST /items/{id}/stock", s.handleItemStockAdjust)
 	mux.HandleFunc("POST /items/{id}/pinout", s.handleItemPinoutUpdate)
+	mux.HandleFunc("POST /items/{id}/create-project", s.handleItemCreateProject)
 	mux.HandleFunc("POST /items/{id}/instances", s.handleInstanceCreate)
 	mux.HandleFunc("POST /instances/{id}/status", s.handleInstanceUpdate)
 	mux.HandleFunc("POST /instances/{id}/delete", s.handleInstanceDelete)
@@ -204,6 +208,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /locations/{id}/delete", s.handleLocationDelete)
 	mux.HandleFunc("POST /categories", s.handleCategoryCreate)
 	mux.HandleFunc("POST /categories/{id}/delete", s.handleCategoryDelete)
+	mux.HandleFunc("POST /types", s.handleItemTypeCreate)
+	mux.HandleFunc("POST /types/{id}/delete", s.handleItemTypeDelete)
 
 	// Projects
 	mux.HandleFunc("GET /projects", s.handleProjectsList)

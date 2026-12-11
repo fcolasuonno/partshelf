@@ -54,7 +54,7 @@
       <tbody>
         {{range .Categories}}
         <tr>
-          <td>{{.FullPath}}</td>
+          <td><a href="/items?category_id={{.ID}}">{{.FullPath}}</a></td>
           <td>{{.ItemCount}}</td>
           <td>
             <form method="post" action="/categories/{{.ID}}/delete" onsubmit="return confirm('Delete category?');">
@@ -66,5 +66,31 @@
       </tbody>
     </table>
   </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Item Types</h2>
+  </div>
+  <form method="post" action="/types" class="toolbar">
+    <input type="text" name="name" placeholder="New type name (e.g. sensor, cable, fastener)" required style="min-width:260px;">
+    <button type="submit" class="btn btn-primary btn-sm">+ Add Type</button>
+  </form>
+  <table>
+    <thead><tr><th>Type</th><th>Items</th><th></th></tr></thead>
+    <tbody>
+      {{range .Types}}
+      <tr>
+        <td><a href="/items?type={{.Name}}" class="badge badge-blue">{{.Name}}</a></td>
+        <td>{{.ItemCount}}</td>
+        <td>
+          <form method="post" action="/types/{{.ID}}/delete" onsubmit="return confirm('Delete type?');">
+            <button type="submit" class="btn btn-sm">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
 </div>
 {{end}}
