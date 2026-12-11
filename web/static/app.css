@@ -152,11 +152,11 @@ a.badge:hover { text-decoration: none; filter: brightness(0.95); }
 .badge-danger { background: #ffebe9; color: var(--danger); }
 .badge-blue { background: #ddf4ff; color: #0969da; }
 
-.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); display: block; }
+.thumb { width: 96px; height: 96px; object-fit: contain; background: #fff; padding: 2px; border-radius: 6px; border: 1px solid var(--border); display: block; }
 .stock-cell { white-space: nowrap; min-width: 115px; }
-.gallery { display: flex; flex-wrap: wrap; gap: 0.75rem; }
-.gallery-item { border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem; width: 140px; text-align: center; }
-.gallery-item img { width: 100%; height: 96px; object-fit: cover; border-radius: 4px; }
+.gallery { display: flex; flex-wrap: wrap; gap: 0.85rem; }
+.gallery-item { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; width: 200px; text-align: center; background: #fff; }
+.gallery-item img { width: 100%; height: 150px; object-fit: contain; border-radius: 4px; }
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
 .form-field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
