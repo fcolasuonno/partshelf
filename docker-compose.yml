@@ -1,6 +1,7 @@
 services:
   partshelf:
-    build: .
+    image: ghcr.io/fcolasuonno/partshelf:latest
+    # build: .
     container_name: partshelf
     restart: unless-stopped
     ports:
