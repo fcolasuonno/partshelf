@@ -1,21 +1,21 @@
 {{define "content"}}
 <div class="stats-grid">
-  <div class="stat-card">
+  <a href="/items" class="stat-card" style="color:inherit; text-decoration:none;">
     <div class="label">Total Items</div>
     <div class="value">{{.Stats.TotalItems}}</div>
-  </div>
-  <div class="stat-card {{if gt .Stats.LowStockItems 0}}warn{{end}}">
+  </a>
+  <a href="/items?low_stock=1" class="stat-card {{if gt .Stats.LowStockItems 0}}warn{{end}}" style="color:inherit; text-decoration:none;">
     <div class="label">Low Stock</div>
     <div class="value">{{.Stats.LowStockItems}}</div>
-  </div>
-  <div class="stat-card">
+  </a>
+  <a href="/locations" class="stat-card" style="color:inherit; text-decoration:none;">
     <div class="label">Locations</div>
     <div class="value">{{.Stats.TotalLocations}}</div>
-  </div>
-  <div class="stat-card">
+  </a>
+  <a href="/projects" class="stat-card" style="color:inherit; text-decoration:none;">
     <div class="label">Active Projects</div>
     <div class="value">{{.Stats.ActiveProjects}}</div>
-  </div>
+  </a>
 </div>
 
 <div class="card">
@@ -50,7 +50,8 @@
     </label>
   </form>
 
-  <div style="display:flex; justify-content:flex-end; margin-bottom:0.5rem;">
+  <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-bottom:0.5rem; flex-wrap:wrap;">
+    <a href="/export/items.csv" class="btn btn-sm">Export CSV</a>
     <form method="post" action="/items/generate-missing-images" onsubmit="return confirm('Auto-generate component images for items without photos?');">
       <button type="submit" class="btn btn-sm">Generate Missing Component Images</button>
     </form>

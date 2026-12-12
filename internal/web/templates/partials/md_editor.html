@@ -32,5 +32,5 @@
     <button type="button" class="btn btn-sm" title="Table" @click="insertLine('| Pin | Signal | Notes |\n| --- | --- | --- |\n| GPIO |  |  |')">Table</button>
   </div>
   <textarea x-show="mode === 'write'" x-ref="ta" name="{{.Name}}" rows="{{if .Rows}}{{.Rows}}{{else}}5{{end}}" style="font-family:var(--mono); font-size:13px;" placeholder="Supports Markdown, tables, checklists, and code blocks...">{{.Value}}</textarea>
-  <div x-show="mode === 'preview'" class="md-preview md-body" style="min-height:100px; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#fff;"></div>
+  <div x-show="mode === 'preview'" class="md-preview md-body" style="min-height:100px; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:var(--surface);"></div>
 </div>

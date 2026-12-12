@@ -131,6 +131,8 @@ func NewServer(
 			}
 			return string(r[:max-1]) + "…"
 		},
+		"add": func(a, b int) int { return a + b },
+		"sub": func(a, b int) int { return a - b },
 	}
 
 	base, err := template.New("layout.html").Funcs(funcMap).ParseFS(templatesFS, "templates/layout.html", "templates/partials/*.html")
@@ -198,7 +200,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /items/{id}", s.handleItemDetail)
 	mux.HandleFunc("GET /items/{id}/edit", s.handleItemEditForm)
 	mux.HandleFunc("POST /items/{id}", s.handleItemUpdate)
+	mux.HandleFunc("POST /items/{id}/clone", s.handleItemClone)
 	mux.HandleFunc("POST /items/{id}/delete", s.handleItemDelete)
+	mux.HandleFunc("GET /export/items.csv", s.handleItemsExportCSV)
 	mux.HandleFunc("POST /items/{id}/stock", s.handleItemStockAdjust)
 	mux.HandleFunc("POST /items/{id}/pinout", s.handleItemPinoutUpdate)
 	mux.HandleFunc("POST /items/{id}/create-project", s.handleItemCreateProject)

@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -15,12 +16,19 @@ func (s *Server) handleItemsList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 
+	page := 1
+	if p, err := strconv.Atoi(q.Get("page")); err == nil && p > 1 {
+		page = p
+	}
+	const perPage = 100
+
 	filter := domain.ItemFilter{
 		Query:        q.Get("q"),
 		ItemType:     q.Get("type"),
 		Tag:          q.Get("tag"),
 		LowStockOnly: q.Get("low_stock") == "1" || q.Get("low_stock") == "true",
-		Limit:        150,
+		Limit:        perPage,
+		Offset:       (page - 1) * perPage,
 	}
 	if cid, err := strconv.ParseInt(q.Get("category_id"), 10, 64); err == nil && cid > 0 {
 		filter.CategoryID = &cid
@@ -37,7 +45,9 @@ func (s *Server) handleItemsList(w http.ResponseWriter, r *http.Request) {
 
 	if r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "items-table-container" {
 		s.renderPartial(w, "items_table.html", map[string]any{
-			"Items": items,
+			"Items":   items,
+			"Page":    page,
+			"HasNext": len(items) == perPage,
 		})
 		return
 	}
@@ -57,6 +67,8 @@ func (s *Server) handleItemsList(w http.ResponseWriter, r *http.Request) {
 		"Tags":       tags,
 		"Types":      types,
 		"Filter":     filter,
+		"Page":       page,
+		"HasNext":    len(items) == perPage,
 	})
 }
 
@@ -153,6 +165,67 @@ func (s *Server) handleItemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/items/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+func (s *Server) handleItemClone(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	orig, err := s.items.GetByID(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	clone := &domain.Item{
+		SKUOrMPN:    orig.SKUOrMPN,
+		Name:        orig.Name + " (Copy)",
+		ItemType:    orig.ItemType,
+		CategoryID:  orig.CategoryID,
+		LocationID:  orig.LocationID,
+		Quantity:    0,
+		Unit:        orig.Unit,
+		MinQuantity: orig.MinQuantity,
+		UnitCost:    orig.UnitCost,
+		Currency:    orig.Currency,
+		PurchaseURL: orig.PurchaseURL,
+		Supplier:    orig.Supplier,
+		Notes:       orig.Notes,
+		SpecsJSON:   orig.SpecsJSON,
+		PinoutJSON:  orig.PinoutJSON,
+	}
+	if err := s.items.Create(r.Context(), nil, clone, orig.Tags); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/items/"+strconv.FormatInt(clone.ID, 10)+"/edit", http.StatusSeeOther)
+}
+
+func (s *Server) handleItemsExportCSV(w http.ResponseWriter, r *http.Request) {
+	items, err := s.items.List(r.Context(), domain.ItemFilter{Limit: 5000})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="partshelf-inventory.csv"`)
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"code", "name", "sku_or_mpn", "type", "category", "location_code", "location_path", "quantity", "unit", "min_quantity", "unit_cost", "currency", "supplier", "purchase_url", "tags"})
+	for _, it := range items {
+		cost := ""
+		if it.UnitCost != nil {
+			cost = strconv.FormatFloat(*it.UnitCost, 'f', -1, 64)
+		}
+		_ = cw.Write([]string{
+			it.Code, it.Name, it.SKUOrMPN, it.ItemType, it.CategoryPath,
+			it.LocationCode, it.LocationPath,
+			strconv.FormatFloat(it.Quantity, 'f', -1, 64), it.Unit,
+			strconv.FormatFloat(it.MinQuantity, 'f', -1, 64),
+			cost, it.Currency, it.Supplier, it.PurchaseURL, strings.Join(it.Tags, "; "),
+		})
+	}
+	cw.Flush()
 }
 
 func (s *Server) handleItemDelete(w http.ResponseWriter, r *http.Request) {

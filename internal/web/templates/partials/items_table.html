@@ -80,6 +80,17 @@
       </table>
     </div>
   </form>
+  {{if .Page}}
+  <div class="toolbar" style="justify-content:center; margin-top:0.85rem; margin-bottom:0;">
+    {{if gt .Page 1}}
+    <a class="btn btn-sm" href="/items?page={{sub .Page 1}}">← Previous</a>
+    {{end}}
+    <span style="color:var(--muted); font-size:13px;">Page {{.Page}}</span>
+    {{if .HasNext}}
+    <a class="btn btn-sm" href="/items?page={{add .Page 1}}">Next →</a>
+    {{end}}
+  </div>
+  {{end}}
   {{else}}
   <p style="color:var(--muted); padding:1rem 0;">No items match the current filter.</p>
   {{end}}

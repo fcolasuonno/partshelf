@@ -7,9 +7,13 @@
       <h2 style="display:inline; margin-left:0.4rem;">{{.Item.Name}}</h2>
     </div>
     <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
-      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=pdf&size=50x30" target="_blank">Label PDF (50x30)</a>
-      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=png&size=40x20" target="_blank">Label PNG (40x20)</a>
+      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=pdf&size=50x30" target="_blank">Label 50x30</a>
+      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=pdf&size=25x25" target="_blank">Label 25x25</a>
+      <a class="btn btn-sm" href="/labels/item/{{.Item.ID}}?format=png&size=40x20" target="_blank">PNG 40x20</a>
       <a class="btn btn-sm" href="/items/{{.Item.ID}}/edit">Edit</a>
+      <form method="post" action="/items/{{.Item.ID}}/clone" style="display:inline;">
+        <button type="submit" class="btn btn-sm">Duplicate</button>
+      </form>
       <form method="post" action="/items/{{.Item.ID}}/delete" onsubmit="return confirm('Delete this item?');" style="display:inline;">
         <button type="submit" class="btn btn-sm btn-danger">Delete</button>
       </form>
@@ -189,7 +193,7 @@
       </div>
     </div>
 
-    <div x-show="selected" class="card" style="margin-top:0.75rem; margin-bottom:0; background:#f9fafb;">
+    <div x-show="selected" class="card" style="margin-top:0.75rem; margin-bottom:0; background:var(--surface-alt);">
       <strong class="mono" x-text="selected?.pin"></strong>
       <span class="badge" x-show="selected?.strapping">Strapping Pin</span>
       <span class="badge badge-danger" x-show="selected?.reserved">Reserved</span>

@@ -76,7 +76,7 @@ func (r *ItemRepo) List(ctx context.Context, f domain.ItemFilter) ([]domain.Item
 	}
 
 	limit := f.Limit
-	if limit <= 0 || limit > 500 {
+	if limit <= 0 || limit > 10000 {
 		limit = 100
 	}
 

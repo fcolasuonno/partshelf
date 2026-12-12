@@ -6,6 +6,12 @@
   <title>PartShelf — Inventory & Hardware Reference</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/app.css">
+  <script>
+    (function() {
+      var t = localStorage.getItem('partshelf-theme');
+      if (t) document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <script src="/static/htmx.min.js"></script>
   <script defer src="/static/alpine.min.js"></script>
   <script src="/static/usb_id.js"></script>
@@ -24,6 +30,8 @@
     <form class="scan-form" action="/scan" method="get">
       <input id="global-scan-input" type="text" name="q" placeholder="Scan code or search ( / )" autocomplete="off">
       <button class="btn btn-sm" type="submit">Go</button>
+      <button type="button" class="btn btn-sm" title="Toggle Dark/Light Mode"
+        onclick="const cur = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const nxt = cur === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', nxt); localStorage.setItem('partshelf-theme', nxt);">🌓</button>
     </form>
   </header>
 
