@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"partshelf/internal/domain"
+	"partshelf/internal/service"
 )
 
 func (s *Server) readToolDefs() []toolDef {
@@ -61,6 +62,32 @@ func (s *Server) readToolDefs() []toolDef {
 		{
 			Name:        "get_project",
 			Description: "Inspect a project by id or code, including BOM, allocated instances, and GPIO pin mappings.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"id":   map[string]any{"type": "integer"},
+					"code": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "list_categories",
+			Description: "Return hierarchical categories with item counts.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "list_item_types",
+			Description: "Return all registered item types with item counts.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "list_pinout_templates",
+			Description: "List built-in MCU/board pinout templates available to assign to items.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "check_project_pin_conflicts",
+			Description: "Check a project's GPIO pin mappings against board pinout definitions for strapping/reserved conflicts.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -165,6 +192,45 @@ func (s *Server) callReadTool(ctx context.Context, name string, raw json.RawMess
 		}
 		bom, _ := s.projects.ListItems(ctx, proj.ID)
 		return map[string]any{"project": proj, "bom": bom}, true, nil
+
+	case "list_categories":
+		cats, err := s.cats.List(ctx)
+		return map[string]any{"categories": cats, "count": len(cats)}, true, err
+
+	case "list_item_types":
+		types, err := s.types.List(ctx)
+		return map[string]any{"item_types": types, "count": len(types)}, true, err
+
+	case "list_pinout_templates":
+		tmpls := service.ListPinoutTemplates()
+		return map[string]any{"templates": tmpls, "count": len(tmpls)}, true, nil
+
+	case "check_project_pin_conflicts":
+		var args struct {
+			ID   int64  `json:"id"`
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, true, err
+		}
+		var proj *domain.Project
+		var err error
+		if args.ID > 0 {
+			proj, err = s.projects.GetByID(ctx, args.ID)
+		} else if args.Code != "" {
+			proj, err = s.projects.GetByCode(ctx, args.Code)
+		} else {
+			return nil, true, fmt.Errorf("id or code is required")
+		}
+		if err != nil {
+			return nil, true, err
+		}
+		bom, err := s.projects.ListItems(ctx, proj.ID)
+		if err != nil {
+			return nil, true, err
+		}
+		conflicts := service.CheckProjectPinConflicts(bom)
+		return map[string]any{"project_code": proj.Code, "conflicts": conflicts, "conflict_count": len(conflicts)}, true, nil
 
 	default:
 		return nil, false, nil

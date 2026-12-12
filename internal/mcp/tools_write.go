@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"partshelf/internal/domain"
+	"partshelf/internal/service"
 )
 
 func (s *Server) writeToolDefs() []toolDef {
@@ -18,21 +19,26 @@ func (s *Server) writeToolDefs() []toolDef {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"item_code":     map[string]any{"type": "string"},
-					"item_id":       map[string]any{"type": "integer"},
-					"stock_delta":   map[string]any{"type": "number"},
-					"set_quantity":  map[string]any{"type": "number"},
-					"location_code": map[string]any{"type": "string"},
-					"name":          map[string]any{"type": "string"},
-					"notes":         map[string]any{"type": "string"},
+					"item_code":       map[string]any{"type": "string"},
+					"item_id":         map[string]any{"type": "integer"},
+					"stock_delta":     map[string]any{"type": "number"},
+					"set_quantity":    map[string]any{"type": "number"},
+					"location_code":   map[string]any{"type": "string"},
+					"category_path":   map[string]any{"type": "string"},
+					"item_type":       map[string]any{"type": "string"},
+					"name":            map[string]any{"type": "string"},
+					"notes":           map[string]any{"type": "string"},
+					"specs_json":      map[string]any{"type": "string"},
+					"pinout_template": map[string]any{"type": "string"},
+					"add_tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 				},
 			},
 		},
 		{
 			Name:        "propose_bulk_edit",
-			Description: "Propose a batch of item edits, location moves, tag additions, or stock changes. Requires 1 confirmation for the whole batch.",
+			Description: "Propose a batch of item edits, location/category moves, type/spec updates, tag additions, or stock changes. Requires 1 confirmation for the whole batch.",
 			InputSchema: map[string]any{
-				"type": "object",
+				"type":     "object",
 				"required": []string{"edits"},
 				"properties": map[string]any{
 					"edits": map[string]any{
@@ -40,10 +46,15 @@ func (s *Server) writeToolDefs() []toolDef {
 						"items": map[string]any{
 							"type": "object",
 							"properties": map[string]any{
-								"item_code":     map[string]any{"type": "string"},
-								"stock_delta":   map[string]any{"type": "number"},
-								"location_code": map[string]any{"type": "string"},
-								"add_tags":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+								"item_code":       map[string]any{"type": "string"},
+								"stock_delta":     map[string]any{"type": "number"},
+								"set_quantity":    map[string]any{"type": "number"},
+								"location_code":   map[string]any{"type": "string"},
+								"category_path":   map[string]any{"type": "string"},
+								"item_type":       map[string]any{"type": "string"},
+								"specs_json":      map[string]any{"type": "string"},
+								"pinout_template": map[string]any{"type": "string"},
+								"add_tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 							},
 						},
 					},
@@ -101,6 +112,61 @@ func (s *Server) writeToolDefs() []toolDef {
 			},
 		},
 		{
+			Name:        "propose_create_location",
+			Description: "Propose creating a new storage location. Returns confirmation_token.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"name"},
+				"properties": map[string]any{
+					"name":        map[string]any{"type": "string"},
+					"code":        map[string]any{"type": "string"},
+					"parent_code": map[string]any{"type": "string"},
+					"notes":       map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "propose_create_project",
+			Description: "Propose creating a new project. Returns confirmation_token.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"name"},
+				"properties": map[string]any{
+					"name":   map[string]any{"type": "string"},
+					"code":   map[string]any{"type": "string"},
+					"status": map[string]any{"type": "string", "enum": []string{"idea", "active", "deployed", "archived"}},
+					"notes":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "propose_dismantle_project",
+			Description: "Propose dismantling a project and returning all reusable allocated items/instances to stock.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"project_code"},
+				"properties": map[string]any{
+					"project_code": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "propose_create_instance",
+			Description: "Propose creating a tracked board/tool instance on an item. Returns confirmation_token.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"item_code"},
+				"properties": map[string]any{
+					"item_code":       map[string]any{"type": "string"},
+					"instance_code":   map[string]any{"type": "string"},
+					"label":           map[string]any{"type": "string"},
+					"status":          map[string]any{"type": "string", "enum": []string{"in_stock", "in_use", "faulty", "retired"}},
+					"board_info_json": map[string]any{"type": "string"},
+					"notes":           map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
 			Name:        "confirm_mutation",
 			Description: "Execute a previously proposed mutation using its confirmation_token inside one atomic SQLite transaction.",
 			InputSchema: map[string]any{
@@ -115,14 +181,18 @@ func (s *Server) writeToolDefs() []toolDef {
 }
 
 type itemEditOp struct {
-	ItemCode     string   `json:"item_code"`
-	ItemID       int64    `json:"item_id"`
-	StockDelta   *float64 `json:"stock_delta"`
-	SetQuantity  *float64 `json:"set_quantity"`
-	LocationCode string   `json:"location_code"`
-	Name         string   `json:"name"`
-	Notes        *string  `json:"notes"`
-	AddTags      []string `json:"add_tags"`
+	ItemCode       string   `json:"item_code"`
+	ItemID         int64    `json:"item_id"`
+	StockDelta     *float64 `json:"stock_delta"`
+	SetQuantity    *float64 `json:"set_quantity"`
+	LocationCode   string   `json:"location_code"`
+	CategoryPath   string   `json:"category_path"`
+	ItemType       string   `json:"item_type"`
+	Name           string   `json:"name"`
+	Notes          *string  `json:"notes"`
+	SpecsJSON      *string  `json:"specs_json"`
+	PinoutTemplate string   `json:"pinout_template"`
+	AddTags        []string `json:"add_tags"`
 }
 
 func (s *Server) callWriteTool(ctx context.Context, name string, raw json.RawMessage) (any, bool, error) {
@@ -284,6 +354,137 @@ func (s *Server) callWriteTool(ctx context.Context, name string, raw json.RawMes
 			return nil, true, fmt.Errorf("unsupported entity_type: %s", args.EntityType)
 		}
 
+	case "propose_create_location":
+		var args struct {
+			Name       string `json:"name"`
+			Code       string `json:"code"`
+			ParentCode string `json:"parent_code"`
+			Notes      string `json:"notes"`
+		}
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, true, err
+		}
+		if args.Name == "" {
+			return nil, true, fmt.Errorf("name is required")
+		}
+		var parentID *int64
+		if args.ParentCode != "" {
+			p, err := s.locs.GetByCode(ctx, args.ParentCode)
+			if err != nil {
+				return nil, true, fmt.Errorf("parent_code %q: %w", args.ParentCode, err)
+			}
+			parentID = &p.ID
+		}
+		loc := &domain.Location{ParentID: parentID, Code: args.Code, Name: args.Name, Notes: args.Notes}
+		summary := []string{fmt.Sprintf("Create location %q (code=%q)", args.Name, args.Code)}
+		return s.storePending(summary, func(ctx context.Context, tx *sql.Tx) (any, error) {
+			if err := s.locs.Create(ctx, tx, loc); err != nil {
+				return nil, err
+			}
+			return map[string]any{"created_location": loc}, nil
+		}), true, nil
+
+	case "propose_create_project":
+		var args struct {
+			Name   string `json:"name"`
+			Code   string `json:"code"`
+			Status string `json:"status"`
+			Notes  string `json:"notes"`
+		}
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, true, err
+		}
+		if args.Name == "" {
+			return nil, true, fmt.Errorf("name is required")
+		}
+		p := &domain.Project{Code: args.Code, Name: args.Name, Status: args.Status, Notes: args.Notes}
+		summary := []string{fmt.Sprintf("Create project %q (status=%s)", args.Name, args.Status)}
+		return s.storePending(summary, func(ctx context.Context, tx *sql.Tx) (any, error) {
+			if err := s.projects.Create(ctx, tx, p); err != nil {
+				return nil, err
+			}
+			return map[string]any{"created_project": p}, nil
+		}), true, nil
+
+	case "propose_dismantle_project":
+		var args struct {
+			ProjectCode string `json:"project_code"`
+		}
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, true, err
+		}
+		proj, err := s.projects.GetByCode(ctx, args.ProjectCode)
+		if err != nil {
+			return nil, true, err
+		}
+		bom, err := s.projects.ListItems(ctx, proj.ID)
+		if err != nil {
+			return nil, true, err
+		}
+		summary := []string{fmt.Sprintf("Dismantle project [%s] %s (%d BOM entries)", proj.Code, proj.Name, len(bom))}
+		return s.storePending(summary, func(ctx context.Context, tx *sql.Tx) (any, error) {
+			returned := 0
+			for _, pi := range bom {
+				if pi.Status != "allocated" {
+					continue
+				}
+				if pi.Reusable {
+					if err := s.projects.UpdateProjectItemStatus(ctx, tx, pi.ID, "returned"); err != nil {
+						return nil, err
+					}
+					if _, err := s.items.AdjustQuantity(ctx, tx, pi.ItemID, pi.QuantityUsed, "project_return", &proj.ID, pi.InstanceID); err != nil {
+						return nil, err
+					}
+					if pi.InstanceID != nil {
+						if _, err := tx.ExecContext(ctx, `UPDATE item_instances SET status = 'in_stock', project_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, *pi.InstanceID); err != nil {
+							return nil, err
+						}
+					}
+					returned++
+				} else {
+					if err := s.projects.UpdateProjectItemStatus(ctx, tx, pi.ID, "consumed"); err != nil {
+						return nil, err
+					}
+				}
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE projects SET status = 'dismantled', updated_at = CURRENT_TIMESTAMP WHERE id = ?`, proj.ID); err != nil {
+				return nil, err
+			}
+			return map[string]any{"dismantled": proj.Code, "returned_items": returned}, nil
+		}), true, nil
+
+	case "propose_create_instance":
+		var args struct {
+			ItemCode      string `json:"item_code"`
+			InstanceCode  string `json:"instance_code"`
+			Label         string `json:"label"`
+			Status        string `json:"status"`
+			BoardInfoJSON string `json:"board_info_json"`
+			Notes         string `json:"notes"`
+		}
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return nil, true, err
+		}
+		item, err := s.items.GetByCode(ctx, args.ItemCode)
+		if err != nil {
+			return nil, true, err
+		}
+		inst := &domain.ItemInstance{
+			ItemID:        item.ID,
+			InstanceCode:  args.InstanceCode,
+			Label:         args.Label,
+			Status:        args.Status,
+			BoardInfoJSON: args.BoardInfoJSON,
+			Notes:         args.Notes,
+		}
+		summary := []string{fmt.Sprintf("Create tracked instance on [%s] %s (label=%q)", item.Code, item.Name, args.Label)}
+		return s.storePending(summary, func(ctx context.Context, tx *sql.Tx) (any, error) {
+			if err := s.instances.Create(ctx, tx, inst); err != nil {
+				return nil, err
+			}
+			return map[string]any{"created_instance": inst}, nil
+		}), true, nil
+
 	case "confirm_mutation":
 		var args struct {
 			Token string `json:"confirmation_token"`
@@ -368,9 +569,28 @@ func (s *Server) planEdits(ctx context.Context, ops []itemEditOp) (any, bool, er
 		if newLocID != nil {
 			desc += fmt.Sprintf(" move to %s", op.LocationCode)
 		}
+		if op.CategoryPath != "" {
+			desc += fmt.Sprintf(" category=%q", op.CategoryPath)
+		}
+		if op.ItemType != "" {
+			desc += fmt.Sprintf(" type=%s", op.ItemType)
+		}
+		if op.SpecsJSON != nil {
+			desc += " update specs"
+		}
+		var pinoutJSON *string
+		if op.PinoutTemplate != "" {
+			pj, err := service.GetPinoutTemplateJSON(op.PinoutTemplate)
+			if err != nil {
+				return nil, true, err
+			}
+			pinoutJSON = &pj
+			desc += fmt.Sprintf(" pinout=%s", op.PinoutTemplate)
+		}
 		if len(op.AddTags) > 0 {
 			desc += fmt.Sprintf(" add tags %v", op.AddTags)
 		}
+		_ = pinoutJSON
 		summary = append(summary, desc)
 		resolved = append(resolved, resolvedOp{item: item, op: op, locID: newLocID})
 	}
@@ -388,7 +608,7 @@ func (s *Server) planEdits(ctx context.Context, ops []itemEditOp) (any, bool, er
 					return nil, err
 				}
 			}
-			if r.locID != nil || r.op.Name != "" || r.op.Notes != nil {
+			if r.locID != nil || r.op.CategoryPath != "" || r.op.ItemType != "" || r.op.Name != "" || r.op.Notes != nil || r.op.SpecsJSON != nil || r.op.PinoutTemplate != "" {
 				fresh, err := s.items.GetByID(ctx, r.item.ID)
 				if err != nil {
 					return nil, err
@@ -396,11 +616,33 @@ func (s *Server) planEdits(ctx context.Context, ops []itemEditOp) (any, bool, er
 				if r.locID != nil {
 					fresh.LocationID = r.locID
 				}
+				if r.op.CategoryPath != "" {
+					cat, err := s.cats.EnsurePath(ctx, tx, r.op.CategoryPath)
+					if err != nil {
+						return nil, err
+					}
+					if cat != nil {
+						fresh.CategoryID = &cat.ID
+					}
+				}
+				if r.op.ItemType != "" {
+					fresh.ItemType = r.op.ItemType
+				}
 				if r.op.Name != "" {
 					fresh.Name = r.op.Name
 				}
 				if r.op.Notes != nil {
 					fresh.Notes = *r.op.Notes
+				}
+				if r.op.SpecsJSON != nil {
+					fresh.SpecsJSON = *r.op.SpecsJSON
+				}
+				if r.op.PinoutTemplate != "" {
+					pj, err := service.GetPinoutTemplateJSON(r.op.PinoutTemplate)
+					if err != nil {
+						return nil, err
+					}
+					fresh.PinoutJSON = &pj
 				}
 				if err := s.items.Update(ctx, tx, fresh, nil); err != nil {
 					return nil, err

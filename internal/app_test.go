@@ -50,7 +50,7 @@ func TestEndToEndInventoryFlow(t *testing.T) {
 	invSvc := service.NewInventoryService(conn, items, instances, projects)
 	mediaSvc := service.NewMediaService(cfg.MediaDir, atts)
 	labelSvc := service.NewLabelService(cfg.BaseURL)
-	mcpSrv := mcp.NewServer(conn, items, locs, cats, tags, instances, projects, atts, invSvc)
+	mcpSrv := mcp.NewServer(conn, items, locs, cats, tags, types, instances, projects, atts, invSvc)
 
 	// 1. Hierarchical locations & path recalculation
 	rootLoc := &domain.Location{Code: "SH1", Name: "Shelf 1"}

@@ -23,6 +23,7 @@ type Server struct {
 	locs      *repository.LocationRepo
 	cats      *repository.CategoryRepo
 	tags      *repository.TagRepo
+	types     *repository.ItemTypeRepo
 	instances *repository.InstanceRepo
 	projects  *repository.ProjectRepo
 	atts      *repository.AttachmentRepo
@@ -44,6 +45,7 @@ func NewServer(
 	locs *repository.LocationRepo,
 	cats *repository.CategoryRepo,
 	tags *repository.TagRepo,
+	types *repository.ItemTypeRepo,
 	instances *repository.InstanceRepo,
 	projects *repository.ProjectRepo,
 	atts *repository.AttachmentRepo,
@@ -55,6 +57,7 @@ func NewServer(
 		locs:      locs,
 		cats:      cats,
 		tags:      tags,
+		types:     types,
 		instances: instances,
 		projects:  projects,
 		atts:      atts,
