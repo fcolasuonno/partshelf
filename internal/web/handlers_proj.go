@@ -81,6 +81,36 @@ func (s *Server) handleProjectStatus(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/projects/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 }
 
+func (s *Server) handleProjectNotes(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	proj, err := s.projects.GetByID(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	_ = r.ParseForm()
+	proj.Notes = r.FormValue("notes")
+	if err := s.projects.Update(r.Context(), nil, proj); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, "/projects/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+}
+
+func (s *Server) handleMarkdownPreview(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	text := r.FormValue("text")
+	if text == "" {
+		text = r.FormValue("notes")
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(service.RenderMarkdown(text)))
+}
+
 func (s *Server) handleProjectAllocate(w http.ResponseWriter, r *http.Request) {
 	projectID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {

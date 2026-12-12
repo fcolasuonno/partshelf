@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -413,6 +414,55 @@ func (s *Server) handleAttachmentUpload(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	http.Redirect(w, r, "/items/"+strconv.FormatInt(itemID, 10), http.StatusSeeOther)
+}
+
+func (s *Server) handleItemGenerateImage(w http.ResponseWriter, r *http.Request) {
+	itemID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	item, err := s.items.GetByID(r.Context(), itemID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	_ = r.ParseForm()
+	kind := strings.TrimSpace(r.FormValue("kind"))
+	if kind == "" {
+		kind = service.DetectComponentKind(item.Name, item.CategoryPath)
+	}
+	pngBytes, err := service.GenerateComponentPNG(kind, item.Name, item.CategoryPath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if _, err := s.mediaSvc.SaveUpload(r.Context(), "item", itemID, "image", item.Code+"_"+kind+".png", "image/png", bytes.NewReader(pngBytes), true); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/items/"+strconv.FormatInt(itemID, 10), http.StatusSeeOther)
+}
+
+func (s *Server) handleGenerateMissingImages(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	all, err := s.items.List(ctx, domain.ItemFilter{Limit: 500})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, item := range all {
+		if item.PrimaryThumb != "" {
+			continue
+		}
+		kind := service.DetectComponentKind(item.Name, item.CategoryPath)
+		pngBytes, err := service.GenerateComponentPNG(kind, item.Name, item.CategoryPath)
+		if err != nil {
+			continue
+		}
+		_, _ = s.mediaSvc.SaveUpload(ctx, "item", item.ID, "image", item.Code+"_"+kind+".png", "image/png", bytes.NewReader(pngBytes), true)
+	}
+	http.Redirect(w, r, "/items", http.StatusSeeOther)
 }
 
 func (s *Server) handleAttachmentDelete(w http.ResponseWriter, r *http.Request) {

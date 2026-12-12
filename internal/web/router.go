@@ -123,6 +123,14 @@ func NewServer(
 			}
 			return m
 		},
+		"renderMarkdown": service.RenderMarkdown,
+		"truncateStr": func(s string, max int) string {
+			r := []rune(strings.TrimSpace(s))
+			if len(r) <= max || max <= 3 {
+				return string(r)
+			}
+			return string(r[:max-1]) + "…"
+		},
 	}
 
 	base, err := template.New("layout.html").Funcs(funcMap).ParseFS(templatesFS, "templates/layout.html", "templates/partials/*.html")
@@ -198,6 +206,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /instances/{id}/status", s.handleInstanceUpdate)
 	mux.HandleFunc("POST /instances/{id}/delete", s.handleInstanceDelete)
 	mux.HandleFunc("POST /items/{id}/attachments", s.handleAttachmentUpload)
+	mux.HandleFunc("POST /items/{id}/generate-image", s.handleItemGenerateImage)
+	mux.HandleFunc("POST /items/generate-missing-images", s.handleGenerateMissingImages)
 	mux.HandleFunc("POST /attachments/{id}/delete", s.handleAttachmentDelete)
 
 	// Locations & Categories
@@ -216,10 +226,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /projects", s.handleProjectCreate)
 	mux.HandleFunc("GET /projects/{id}", s.handleProjectDetail)
 	mux.HandleFunc("POST /projects/{id}/status", s.handleProjectStatus)
+	mux.HandleFunc("POST /projects/{id}/notes", s.handleProjectNotes)
 	mux.HandleFunc("POST /projects/{id}/allocate", s.handleProjectAllocate)
 	mux.HandleFunc("POST /projects/{id}/dismantle", s.handleProjectDismantle)
 	mux.HandleFunc("POST /project-items/{id}/return", s.handleProjectItemReturn)
 	mux.HandleFunc("POST /project-items/{id}/pinmap", s.handleProjectItemPinMap)
+
+	// Markdown preview
+	mux.HandleFunc("POST /api/markdown/preview", s.handleMarkdownPreview)
 
 	// Labels
 	mux.HandleFunc("GET /labels/{entity_type}/{id}", s.handleLabelSingle)

@@ -117,8 +117,8 @@
     </div>
 
     <div class="form-field" style="margin-top:0.75rem;">
-      <label>Notes</label>
-      <textarea name="notes" rows="3" style="font-family:inherit;">{{.Item.Notes}}</textarea>
+      <label>Notes / Wiki (Markdown)</label>
+      {{template "md_editor.html" (dict "Name" "notes" "Value" .Item.Notes "Rows" 6)}}
     </div>
 
     <div style="margin-top:1rem;">

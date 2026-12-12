@@ -1,0 +1,36 @@
+<div class="md-editor" x-data='{
+  mode: "write",
+  insertWrap(before, after) {
+    const ta = this.$refs.ta;
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    const sel = ta.value.substring(s, e) || "text";
+    ta.setRangeText(before + sel + after, s, e, "select");
+    ta.focus();
+  },
+  insertLine(prefix) {
+    const ta = this.$refs.ta;
+    const s = ta.selectionStart;
+    ta.setRangeText("\n" + prefix, s, s, "end");
+    ta.focus();
+  }
+}'>
+  <div class="md-toolbar">
+    <button type="button" class="btn btn-sm" @click="mode = 'write'" :class="mode === 'write' ? 'btn-primary' : ''">Write</button>
+    <button type="button" class="btn btn-sm" @click="mode = 'preview'"
+      hx-post="/api/markdown/preview"
+      hx-include="closest .md-editor"
+      hx-target="next .md-preview"
+      :class="mode === 'preview' ? 'btn-primary' : ''">Preview</button>
+    <span style="border-left:1px solid var(--border); height:18px; margin:0 2px;"></span>
+    <button type="button" class="btn btn-sm" title="Bold" @click="insertWrap('**','**')"><strong>B</strong></button>
+    <button type="button" class="btn btn-sm" title="Italic" @click="insertWrap('*','*')"><em>I</em></button>
+    <button type="button" class="btn btn-sm" title="Heading" @click="insertLine('## ')">H2</button>
+    <button type="button" class="btn btn-sm" title="Code" @click="insertWrap('`','`')">Code</button>
+    <button type="button" class="btn btn-sm" title="Link" @click="insertWrap('[','](https://)')">Link</button>
+    <button type="button" class="btn btn-sm" title="Bullet List" @click="insertLine('- ')">List</button>
+    <button type="button" class="btn btn-sm" title="Checklist" @click="insertLine('- [ ] ')">Check</button>
+    <button type="button" class="btn btn-sm" title="Table" @click="insertLine('| Pin | Signal | Notes |\n| --- | --- | --- |\n| GPIO |  |  |')">Table</button>
+  </div>
+  <textarea x-show="mode === 'write'" x-ref="ta" name="{{.Name}}" rows="{{if .Rows}}{{.Rows}}{{else}}5{{end}}" style="font-family:var(--mono); font-size:13px;" placeholder="Supports Markdown, tables, checklists, and code blocks...">{{.Value}}</textarea>
+  <div x-show="mode === 'preview'" class="md-preview md-body" style="min-height:100px; padding:0.6rem; border:1px solid var(--border); border-radius:6px; background:#fff;"></div>
+</div>

@@ -165,27 +165,19 @@ a.badge:hover { text-decoration: none; filter: brightness(0.95); }
 /* Pinout Explorer */
 .pinout-board {
   display: grid;
-  grid-template-columns: 1fr 110px 1fr;
-  gap: 0.5rem;
-  align-items: start;
+  grid-template-columns: 1fr 190px 1fr;
+  gap: 0.65rem;
+  align-items: stretch;
   background: #f9fafb;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 0.75rem;
+  padding: 0.85rem;
 }
-.pinout-chip {
-  background: #1f2328;
-  color: #f0f6fc;
-  border-radius: 6px;
-  padding: 1rem 0.4rem;
-  text-align: center;
-  font-weight: 700;
-  font-size: 12px;
-  align-self: stretch;
+.pinout-pcb {
   display: flex;
   align-items: center;
   justify-content: center;
-  writing-mode: vertical-rl;
+  min-height: 280px;
 }
 .pin-col { display: flex; flex-direction: column; gap: 0.3rem; }
 .pin-row {
@@ -210,6 +202,13 @@ a.badge:hover { text-decoration: none; filter: brightness(0.95); }
 .alert { padding: 0.65rem 0.9rem; border-radius: 6px; margin-bottom: 0.75rem; border: 1px solid; }
 .alert-warn { background: var(--warn-bg); border-color: #d4a72c; color: #6e4c00; }
 .alert-danger { background: #ffebe9; border-color: #ff8182; color: #82071e; }
+
+.md-toolbar { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin-bottom: 0.4rem; }
+.md-body h1, .md-body h2, .md-body h3 { margin: 0.6rem 0 0.3rem; font-size: 1rem; }
+.md-body p { margin: 0.35rem 0; }
+.md-body pre { background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; overflow-x: auto; }
+.md-body table { width: auto; margin: 0.4rem 0; }
+.md-body ul, .md-body ol { margin: 0.3rem 0; padding-left: 1.4rem; }
 
 @media (max-width: 720px) {
   .topbar .scan-form { width: 100%; margin-left: 0; }

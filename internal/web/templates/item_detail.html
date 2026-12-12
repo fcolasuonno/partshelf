@@ -46,7 +46,7 @@
         <tr><th>Tags</th><td>
           {{if .Item.Tags}}{{range .Item.Tags}}<a href="/items?tag={{.}}" class="badge">{{.}}</a> {{end}}{{else}}—{{end}}
         </td></tr>
-        {{if .Item.Notes}}<tr><th>Notes</th><td style="white-space:pre-wrap;">{{.Item.Notes}}</td></tr>{{end}}
+        {{if .Item.Notes}}<tr><th>Notes / Wiki</th><td class="md-body">{{renderMarkdown .Item.Notes}}</td></tr>{{end}}
       </table>
     </div>
 
@@ -125,7 +125,53 @@
         </template>
       </div>
 
-      <div class="pinout-chip" x-text="pins.board_name"></div>
+      <div class="pinout-pcb">
+        <svg viewBox="0 0 180 340" style="width:100%; max-width:180px; height:100%; min-height:280px;" xmlns="http://www.w3.org/2000/svg">
+          <!-- PCB Substrate -->
+          <rect x="14" y="14" width="152" height="312" rx="10" fill="#1b4332" stroke="#081c15" stroke-width="2"/>
+          <!-- Mounting Holes -->
+          <circle cx="26" cy="26" r="5" fill="#f9fafb" stroke="#d4af37" stroke-width="2"/>
+          <circle cx="154" cy="26" r="5" fill="#f9fafb" stroke="#d4af37" stroke-width="2"/>
+          <circle cx="26" cy="314" r="5" fill="#f9fafb" stroke="#d4af37" stroke-width="2"/>
+          <circle cx="154" cy="314" r="5" fill="#f9fafb" stroke="#d4af37" stroke-width="2"/>
+          <!-- PCB Antenna / Keepout at Top -->
+          <rect x="48" y="18" width="84" height="36" rx="3" fill="#2d6a4f" stroke="#52b788" stroke-width="1" stroke-dasharray="3,2"/>
+          <path d="M62 46 V28 H74 V42 H86 V28 H98 V42 H110 V28 H118" fill="none" stroke="#d4af37" stroke-width="2.2"/>
+          <!-- RF Shield / MCU Package -->
+          <rect x="42" y="64" width="96" height="92" rx="4" fill="#adb5bd" stroke="#495057" stroke-width="1.5"/>
+          <rect x="52" y="74" width="76" height="72" rx="3" fill="#212529"/>
+          <circle cx="62" cy="84" r="3" fill="#adb5bd"/>
+          <text x="90" y="108" text-anchor="middle" fill="#f8f9fa" font-size="9.5" font-weight="bold" font-family="monospace">{{truncateStr .Pinout.BoardName 14}}</text>
+          <text x="90" y="124" text-anchor="middle" fill="#74c0fc" font-size="7.5" font-family="monospace">MCU / MODULE</text>
+          <!-- Voltage Regulator & Caps -->
+          <rect x="52" y="176" width="22" height="14" rx="2" fill="#212529" stroke="#adb5bd" stroke-width="1"/>
+          <rect x="86" y="178" width="12" height="10" rx="1" fill="#d97706"/>
+          <rect x="106" y="178" width="12" height="10" rx="1" fill="#d97706"/>
+          <!-- Reset & Boot Tactile Buttons -->
+          <rect x="46" y="246" width="20" height="18" rx="2" fill="#dee2e6" stroke="#495057"/>
+          <circle cx="56" cy="255" r="4" fill="#212529"/>
+          <text x="56" y="274" text-anchor="middle" fill="#d8f3dc" font-size="7" font-family="sans-serif">RST</text>
+          <rect x="114" y="246" width="20" height="18" rx="2" fill="#dee2e6" stroke="#495057"/>
+          <circle cx="124" cy="255" r="4" fill="#212529"/>
+          <text x="124" y="274" text-anchor="middle" fill="#d8f3dc" font-size="7" font-family="sans-serif">BOOT</text>
+          <!-- Status LED -->
+          <rect x="84" y="220" width="12" height="7" rx="1" fill="#ef4444"/>
+          <text x="90" y="237" text-anchor="middle" fill="#d8f3dc" font-size="6.5" font-family="sans-serif">LED</text>
+          <!-- USB-C Connector at Bottom -->
+          <rect x="64" y="294" width="52" height="36" rx="5" fill="#ced4da" stroke="#495057" stroke-width="1.5"/>
+          <rect x="74" y="304" width="32" height="12" rx="3" fill="#343a40"/>
+          <text x="90" y="290" text-anchor="middle" fill="#d8f3dc" font-size="7" font-family="monospace">USB</text>
+          <!-- Left & Right Gold Header Pads -->
+          <g fill="#d4af37" stroke="#854d0e" stroke-width="0.8">
+            <circle cx="22" cy="55" r="4"/><circle cx="22" cy="73" r="4"/><circle cx="22" cy="91" r="4"/><circle cx="22" cy="109" r="4"/>
+            <circle cx="22" cy="127" r="4"/><circle cx="22" cy="145" r="4"/><circle cx="22" cy="163" r="4"/><circle cx="22" cy="181" r="4"/>
+            <circle cx="22" cy="199" r="4"/><circle cx="22" cy="217" r="4"/><circle cx="22" cy="235" r="4"/><circle cx="22" cy="253" r="4"/>
+            <circle cx="158" cy="55" r="4"/><circle cx="158" cy="73" r="4"/><circle cx="158" cy="91" r="4"/><circle cx="158" cy="109" r="4"/>
+            <circle cx="158" cy="127" r="4"/><circle cx="158" cy="145" r="4"/><circle cx="158" cy="163" r="4"/><circle cx="158" cy="181" r="4"/>
+            <circle cx="158" cy="199" r="4"/><circle cx="158" cy="217" r="4"/><circle cx="158" cy="235" r="4"/><circle cx="158" cy="253" r="4"/>
+          </g>
+        </svg>
+      </div>
 
       <div class="pin-col">
         <template x-for="p in pins.pins.filter(x => x.side === 'right').sort((a,b) => a.index - b.index)" :key="p.side + '-' + p.index + '-' + p.pin">
@@ -153,8 +199,18 @@
     </div>
   </div>
   {{else}}
-  <p style="color:var(--muted);">No pinout attached yet. Select a built-in MCU template above to enable the interactive Pinout Explorer.</p>
+  <p style="color:var(--muted);">No pinout attached yet. Select a built-in MCU template above or define a custom pinout below.</p>
   {{end}}
+
+  <details style="margin-top:0.75rem;">
+    <summary style="cursor:pointer; font-size:12.5px; color:var(--accent); font-weight:600;">Edit Custom Pinout JSON</summary>
+    <form method="post" action="/items/{{.Item.ID}}/pinout" style="margin-top:0.5rem;">
+      <textarea name="pinout_json" rows="8" placeholder='{"board_name":"Custom Board","layout":"dual_header","pins":[{"pin":"GPIO0","side":"left","index":1,"functions":["GPIO","ADC"],"strapping":true,"warning":"Boot pin"}]}'>{{if .Item.PinoutJSON}}{{.Item.PinoutJSON}}{{end}}</textarea>
+      <div style="margin-top:0.4rem; display:flex; gap:0.4rem;">
+        <button type="submit" class="btn btn-sm btn-primary">Save Custom Pinout</button>
+      </div>
+    </form>
+  </details>
 </div>
 
 <!-- Tracked Instances -->
@@ -190,10 +246,18 @@
   </table>
   {{end}}
 
-  <form method="post" action="/items/{{.Item.ID}}/instances" class="toolbar" style="margin-top:0.75rem;">
-    <input type="text" name="instance_code" placeholder="Instance code (auto BRD-xxx)">
-    <input type="text" name="label" placeholder="Label (e.g. Lab Node 1)">
-    <input type="text" name="board_info_json" placeholder='Board JSON e.g. {"mac":"AA:BB","flash":"16MB"}' style="min-width:240px; flex:1;">
+  <form method="post" action="/items/{{.Item.ID}}/instances" class="toolbar" style="margin-top:0.75rem;" x-data="{ code: '', label: '', boardInfo: '' }">
+    <input type="text" name="instance_code" x-model="code" placeholder="Instance code (auto BRD-xxx)">
+    <input type="text" name="label" x-model="label" placeholder="Label (e.g. Lab Node 1)">
+    <input type="text" name="board_info_json" x-model="boardInfo" placeholder='Board JSON e.g. {"mac":"AA:BB","flash":"16MB"}' style="min-width:240px; flex:1;">
+    <button type="button" class="btn btn-sm" @click="
+      try {
+        const info = await PartShelfUSB.identify();
+        if (info.mac && !code) code = 'BRD-' + info.mac.replace(/:/g, '').slice(-6);
+        if (!label) label = info.chip_guess || info.usb_bridge;
+        boardInfo = JSON.stringify(info);
+      } catch (e) { alert(e.message); }
+    ">Identify via USB</button>
     <button type="submit" class="btn btn-sm btn-primary">+ Add Instance</button>
   </form>
 </div>
@@ -262,6 +326,21 @@
       <input type="file" name="file" required>
       <label style="font-size:12px;"><input type="checkbox" name="is_primary" value="1"> Primary</label>
       <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+    </form>
+    <form method="post" action="/items/{{.Item.ID}}/generate-image" class="toolbar" style="margin-bottom:0;">
+      <select name="kind" class="btn-sm">
+        <option value="">Auto-detect component</option>
+        <option value="resistor">Resistor (EIA bands)</option>
+        <option value="capacitor">Capacitor</option>
+        <option value="diode">Diode</option>
+        <option value="led">LED</option>
+        <option value="inductor">Inductor</option>
+        <option value="transistor">Transistor / MOSFET</option>
+        <option value="switch">Switch / Button</option>
+        <option value="connector">Connector / Header</option>
+        <option value="ic">IC / MCU</option>
+      </select>
+      <button type="submit" class="btn btn-sm">Generate Component Image</button>
     </form>
   </div>
 </div>

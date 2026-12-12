@@ -50,6 +50,12 @@
     </label>
   </form>
 
+  <div style="display:flex; justify-content:flex-end; margin-bottom:0.5rem;">
+    <form method="post" action="/items/generate-missing-images" onsubmit="return confirm('Auto-generate component images for items without photos?');">
+      <button type="submit" class="btn btn-sm">Generate Missing Component Images</button>
+    </form>
+  </div>
+
   {{template "items_table.html" .}}
 </div>
 {{end}}

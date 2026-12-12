@@ -22,7 +22,16 @@
       </form>
     </div>
   </div>
-  {{if .Project.Notes}}<p style="margin:0; color:var(--muted);">{{.Project.Notes}}</p>{{end}}
+  {{if .Project.Notes}}
+  <div class="md-body" style="margin-bottom:0.75rem;">{{renderMarkdown .Project.Notes}}</div>
+  {{end}}
+  <details>
+    <summary style="cursor:pointer; font-size:12.5px; color:var(--accent); font-weight:600;">Edit Project Wiki / Notes (Markdown)</summary>
+    <form method="post" action="/projects/{{.Project.ID}}/notes" style="margin-top:0.5rem;">
+      {{template "md_editor.html" (dict "Name" "notes" "Value" .Project.Notes "Rows" 6)}}
+      <button type="submit" class="btn btn-sm btn-primary" style="margin-top:0.4rem;">Save Notes</button>
+    </form>
+  </details>
 </div>
 
 {{if .Conflicts}}

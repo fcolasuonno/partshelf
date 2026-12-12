@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx.min.js"></script>
   <script defer src="/static/alpine.min.js"></script>
+  <script src="/static/usb_id.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -17,6 +18,8 @@
       <a href="/locations" class="{{if eq .Nav "locations"}}active{{end}}">Locations &amp; Categories</a>
       <a href="/projects" class="{{if eq .Nav "projects"}}active{{end}}">Projects</a>
       <a href="/items/new" class="btn btn-primary btn-sm">+ New Item</a>
+      <button type="button" class="btn btn-sm" style="background:#21262d; color:#f0f6fc; border-color:#30363d;"
+        onclick="(async()=>{ try { const info = await PartShelfUSB.identify(); const q = info.mac || info.chip_guess || info.usb_bridge; if (confirm('Detected: ' + (info.chip_guess || info.usb_bridge) + (info.mac ? ' (' + info.mac + ')' : '') + '\n\nSearch inventory for ' + q + '?')) { window.location = '/items?q=' + encodeURIComponent(info.chip_guess || q); } } catch(e) { alert(e.message); } })()">USB Identify</button>
     </nav>
     <form class="scan-form" action="/scan" method="get">
       <input id="global-scan-input" type="text" name="q" placeholder="Scan code or search ( / )" autocomplete="off">
