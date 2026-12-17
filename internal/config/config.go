@@ -16,6 +16,8 @@ type Config struct {
 	AuthPass           string
 	APIToken           string
 	MCPToken           string
+	OAuthClientID      string
+	OAuthClientSecret  string
 	TrustedProxyHeader string
 	BaseURL            string
 }
@@ -39,6 +41,8 @@ func Load() Config {
 		AuthPass:           getEnv("AUTH_PASS", ""),
 		APIToken:           apiToken,
 		MCPToken:           mcpToken,
+		OAuthClientID:      getEnv("OAUTH_CLIENT_ID", ""),
+		OAuthClientSecret:  getEnv("OAUTH_CLIENT_SECRET", ""),
 		TrustedProxyHeader: getEnv("TRUSTED_PROXY_HEADER", ""),
 		BaseURL:            baseURL,
 	}

@@ -3,11 +3,15 @@ package internal_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"partshelf/internal/config"
@@ -50,6 +54,7 @@ func TestEndToEndInventoryFlow(t *testing.T) {
 	invSvc := service.NewInventoryService(conn, items, instances, projects)
 	mediaSvc := service.NewMediaService(cfg.MediaDir, atts)
 	labelSvc := service.NewLabelService(cfg.BaseURL)
+	oauthSvc := service.NewOAuthService(conn, cfg.OAuthClientID, cfg.OAuthClientSecret)
 	mcpSrv := mcp.NewServer(conn, items, locs, cats, tags, types, instances, projects, atts, invSvc)
 
 	// 1. Hierarchical locations & path recalculation
@@ -139,7 +144,7 @@ func TestEndToEndInventoryFlow(t *testing.T) {
 	}
 
 	// 5. Web router & scan redirect
-	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, types, instances, projects, atts, invSvc, mediaSvc, labelSvc, mcpSrv)
+	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, types, instances, projects, atts, invSvc, mediaSvc, labelSvc, oauthSvc, mcpSrv)
 	if err != nil {
 		t.Fatalf("web.NewServer: %v", err)
 	}
@@ -157,7 +162,7 @@ func TestEndToEndInventoryFlow(t *testing.T) {
 	// 6. MCP two-phase confirmation over HTTP
 	proposeReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(`{
 		"jsonrpc":"2.0","id":1,"method":"tools/call",
-		"params":{"name":"propose_edit","arguments":{"item_code":"ITM-00001","stock_delta":3}}
+		"params":{"name":"propose_edit","arguments":{"item_code":"ITM-00001","stock_delta":3,"name":"ESP32-S3-DevKitC-1 Updated","specs_json":"{\"flash_size\":\"8MB\"}"}}
 	}`))
 	proposeReq.Header.Set("Authorization", "Bearer secret-mcp")
 	proposeResp, err := http.DefaultClient.Do(proposeReq)
@@ -210,5 +215,108 @@ func TestEndToEndInventoryFlow(t *testing.T) {
 	})
 	if err != nil || commitRes.ImportedItems != 1 {
 		t.Fatalf("commit import failed: %+v err=%v", commitRes, err)
+	}
+
+	// 8. MCP OAuth 2.1 + PKCE + DCR flow (Gemini redirect URI)
+	unauthMCP, err := http.Post(ts.URL+"/mcp", "application/json", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil || unauthMCP.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauthenticated /mcp, got %d (err=%v)", unauthMCP.StatusCode, err)
+	}
+	if wwwAuth := unauthMCP.Header.Get("WWW-Authenticate"); !strings.Contains(wwwAuth, "resource_metadata=") {
+		t.Fatalf("expected WWW-Authenticate resource_metadata header, got %q", wwwAuth)
+	}
+
+	prmResp, err := http.Get(ts.URL + "/.well-known/oauth-protected-resource")
+	if err != nil || prmResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on protected resource metadata, got %v", err)
+	}
+	asmResp, err := http.Get(ts.URL + "/.well-known/oauth-authorization-server")
+	if err != nil || asmResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on auth server metadata, got %v", err)
+	}
+	oidcMCPResp, err := http.Get(ts.URL + "/mcp/.well-known/openid-configuration")
+	if err != nil || oidcMCPResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /mcp/.well-known/openid-configuration, got %v", err)
+	}
+
+	geminiRedirect := "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-cfaca50e5fa35dfa1b51117a"
+	regBody, _ := json.Marshal(map[string]any{
+		"client_name":                "Gemini Custom MCP",
+		"redirect_uris":              []string{geminiRedirect},
+		"token_endpoint_auth_method": "none",
+	})
+	regResp, err := http.Post(ts.URL+"/oauth/register", "application/json", bytes.NewReader(regBody))
+	if err != nil || regResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 on /oauth/register, got %d (err=%v)", regResp.StatusCode, err)
+	}
+	var regOut struct {
+		ClientID string `json:"client_id"`
+	}
+	_ = json.NewDecoder(regResp.Body).Decode(&regOut)
+	if regOut.ClientID == "" {
+		t.Fatalf("expected non-empty client_id from DCR")
+	}
+
+	verifier := "test-pkce-verifier-string-with-enough-entropy-123456"
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+
+	authForm := url.Values{
+		"client_id":             {regOut.ClientID},
+		"redirect_uri":          {geminiRedirect},
+		"state":                 {"xyz123"},
+		"code_challenge":        {challenge},
+		"code_challenge_method": {"S256"},
+		"scope":                 {"mcp:tools"},
+		"token":                 {"secret-mcp"},
+		"action":                {"approve"},
+	}
+	authResp, err := noRedirectClient.PostForm(ts.URL+"/oauth/authorize", authForm)
+	if err != nil || authResp.StatusCode != http.StatusFound {
+		t.Fatalf("expected 302 from /oauth/authorize, got %d (err=%v)", authResp.StatusCode, err)
+	}
+	locURL, err := url.Parse(authResp.Header.Get("Location"))
+	if err != nil || !strings.HasPrefix(locURL.String(), geminiRedirect) {
+		t.Fatalf("unexpected redirect location: %q (err=%v)", authResp.Header.Get("Location"), err)
+	}
+	authCode := locURL.Query().Get("code")
+	if authCode == "" || locURL.Query().Get("state") != "xyz123" {
+		t.Fatalf("missing code or state in redirect: %s", locURL.String())
+	}
+
+	tokResp, err := http.PostForm(ts.URL+"/oauth/token", url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {authCode},
+		"redirect_uri":  {geminiRedirect},
+		"client_id":     {regOut.ClientID},
+		"code_verifier": {verifier},
+	})
+	if err != nil || tokResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 from /oauth/token, got %d (err=%v)", tokResp.StatusCode, err)
+	}
+	var tokOut struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		TokenType    string `json:"token_type"`
+	}
+	_ = json.NewDecoder(tokResp.Body).Decode(&tokOut)
+	if tokOut.AccessToken == "" || tokOut.RefreshToken == "" || tokOut.TokenType != "Bearer" {
+		t.Fatalf("unexpected token response: %+v", tokOut)
+	}
+
+	oauthMCPReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":99,"method":"tools/list"}`))
+	oauthMCPReq.Header.Set("Authorization", "Bearer "+tokOut.AccessToken)
+	oauthMCPResp, err := http.DefaultClient.Do(oauthMCPReq)
+	if err != nil || oauthMCPResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /mcp with OAuth token, got %d (err=%v)", oauthMCPResp.StatusCode, err)
+	}
+
+	refreshResp, err := http.PostForm(ts.URL+"/oauth/token", url.Values{
+		"grant_type":    {"refresh_token"},
+		"refresh_token": {tokOut.RefreshToken},
+		"client_id":     {regOut.ClientID},
+	})
+	if err != nil || refreshResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on refresh_token grant, got %d (err=%v)", refreshResp.StatusCode, err)
 	}
 }

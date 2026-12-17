@@ -597,22 +597,23 @@ func (s *Server) planEdits(ctx context.Context, ops []itemEditOp) (any, bool, er
 
 	return s.storePending(summary, func(ctx context.Context, tx *sql.Tx) (any, error) {
 		for _, r := range resolved {
+			fresh := *r.item
 			if r.op.StockDelta != nil {
-				if _, err := s.items.AdjustQuantity(ctx, tx, r.item.ID, *r.op.StockDelta, "mcp_edit", nil, nil); err != nil {
-					return nil, err
-				}
-			}
-			if r.op.SetQuantity != nil {
-				delta := *r.op.SetQuantity - r.item.Quantity
-				if _, err := s.items.AdjustQuantity(ctx, tx, r.item.ID, delta, "mcp_edit", nil, nil); err != nil {
-					return nil, err
-				}
-			}
-			if r.locID != nil || r.op.CategoryPath != "" || r.op.ItemType != "" || r.op.Name != "" || r.op.Notes != nil || r.op.SpecsJSON != nil || r.op.PinoutTemplate != "" {
-				fresh, err := s.items.GetByID(ctx, r.item.ID)
+				newQty, err := s.items.AdjustQuantity(ctx, tx, r.item.ID, *r.op.StockDelta, "mcp_edit", nil, nil)
 				if err != nil {
 					return nil, err
 				}
+				fresh.Quantity = newQty
+			}
+			if r.op.SetQuantity != nil {
+				delta := *r.op.SetQuantity - fresh.Quantity
+				newQty, err := s.items.AdjustQuantity(ctx, tx, r.item.ID, delta, "mcp_edit", nil, nil)
+				if err != nil {
+					return nil, err
+				}
+				fresh.Quantity = newQty
+			}
+			if r.locID != nil || r.op.CategoryPath != "" || r.op.ItemType != "" || r.op.Name != "" || r.op.Notes != nil || r.op.SpecsJSON != nil || r.op.PinoutTemplate != "" {
 				if r.locID != nil {
 					fresh.LocationID = r.locID
 				}
@@ -644,7 +645,7 @@ func (s *Server) planEdits(ctx context.Context, ops []itemEditOp) (any, bool, er
 					}
 					fresh.PinoutJSON = &pj
 				}
-				if err := s.items.Update(ctx, tx, fresh, nil); err != nil {
+				if err := s.items.Update(ctx, tx, &fresh, nil); err != nil {
 					return nil, err
 				}
 			}

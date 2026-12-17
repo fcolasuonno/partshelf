@@ -53,6 +53,7 @@ func main() {
 	invSvc := service.NewInventoryService(conn, items, instances, projects)
 	mediaSvc := service.NewMediaService(cfg.MediaDir, atts)
 	labelSvc := service.NewLabelService(cfg.BaseURL)
+	oauthSvc := service.NewOAuthService(conn, cfg.OAuthClientID, cfg.OAuthClientSecret)
 
 	mcpSrv := mcp.NewServer(conn, items, locs, cats, tags, types, instances, projects, atts, invSvc)
 
@@ -65,7 +66,7 @@ func main() {
 		return
 	}
 
-	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, types, instances, projects, atts, invSvc, mediaSvc, labelSvc, mcpSrv)
+	webSrv, err := web.NewServer(cfg, items, locs, cats, tags, types, instances, projects, atts, invSvc, mediaSvc, labelSvc, oauthSvc, mcpSrv)
 	if err != nil {
 		log.Fatalf("init web server: %v", err)
 	}

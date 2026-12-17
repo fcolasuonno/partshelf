@@ -31,6 +31,7 @@ type Server struct {
 	invSvc    *service.InventoryService
 	mediaSvc  *service.MediaService
 	labelSvc  *service.LabelService
+	oauthSvc  *service.OAuthService
 	mcpHTTP   http.Handler
 
 	pages    map[string]*template.Template
@@ -50,6 +51,7 @@ func NewServer(
 	invSvc *service.InventoryService,
 	mediaSvc *service.MediaService,
 	labelSvc *service.LabelService,
+	oauthSvc *service.OAuthService,
 	mcpHTTP http.Handler,
 ) (*Server, error) {
 	s := &Server{
@@ -65,6 +67,7 @@ func NewServer(
 		invSvc:    invSvc,
 		mediaSvc:  mediaSvc,
 		labelSvc:  labelSvc,
+		oauthSvc:  oauthSvc,
 		mcpHTTP:   mcpHTTP,
 		pages:     make(map[string]*template.Template),
 	}
@@ -183,7 +186,22 @@ func (s *Server) Routes() http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	// MCP Streamable HTTP endpoint (token protected)
+	// OAuth 2.1 discovery & endpoints for MCP
+	mux.HandleFunc("/.well-known/oauth-protected-resource", s.handleOAuthProtectedResource)
+	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", s.handleOAuthProtectedResource)
+	mux.HandleFunc("/.well-known/oauth-authorization-server", s.handleOAuthAuthorizationServer)
+	mux.HandleFunc("/.well-known/openid-configuration", s.handleOAuthAuthorizationServer)
+	mux.HandleFunc("/mcp/.well-known/oauth-protected-resource", s.handleOAuthProtectedResource)
+	mux.HandleFunc("/mcp/.well-known/oauth-authorization-server", s.handleOAuthAuthorizationServer)
+	mux.HandleFunc("/mcp/.well-known/openid-configuration", s.handleOAuthAuthorizationServer)
+	mux.HandleFunc("POST /oauth/register", s.handleOAuthRegister)
+	mux.HandleFunc("OPTIONS /oauth/register", s.handleOAuthRegister)
+	mux.HandleFunc("GET /oauth/authorize", s.handleOAuthAuthorizeGet)
+	mux.HandleFunc("POST /oauth/authorize", s.handleOAuthAuthorizePost)
+	mux.HandleFunc("POST /oauth/token", s.handleOAuthToken)
+	mux.HandleFunc("OPTIONS /oauth/token", s.handleOAuthToken)
+
+	// MCP Streamable HTTP endpoint (token or OAuth protected)
 	if s.mcpHTTP != nil {
 		mux.Handle("/mcp", s.mcpAuthMiddleware(s.mcpHTTP))
 	}
@@ -267,7 +285,11 @@ func (s *Server) renderPartial(w http.ResponseWriter, name string, data any) {
 
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" || r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/static/") {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/mcp" ||
+			strings.HasPrefix(r.URL.Path, "/static/") ||
+			strings.HasPrefix(r.URL.Path, "/.well-known/") ||
+			strings.HasPrefix(r.URL.Path, "/mcp/.well-known/") ||
+			strings.HasPrefix(r.URL.Path, "/oauth/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -297,8 +319,22 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 
 func (s *Server) mcpAuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			setOAuthCORSHeaders(w)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if s.cfg.MCPToken != "" {
-			if !matchBearer(r, s.cfg.MCPToken) {
+			authorized := matchBearer(r, s.cfg.MCPToken)
+			if !authorized && s.oauthSvc != nil {
+				if tok, ok := extractBearer(r); ok {
+					authorized = s.oauthSvc.ValidateAccessToken(r.Context(), tok)
+				}
+			}
+			if !authorized {
+				setOAuthCORSHeaders(w)
+				metaURL := s.externalBaseURL(r) + "/.well-known/oauth-protected-resource"
+				w.Header().Set("WWW-Authenticate", `Bearer realm="PartShelf", resource_metadata="`+metaURL+`"`)
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -307,11 +343,19 @@ func (s *Server) mcpAuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func matchBearer(r *http.Request, expected string) bool {
+func extractBearer(r *http.Request) (string, bool) {
 	auth := r.Header.Get("Authorization")
 	if !strings.HasPrefix(auth, "Bearer ") {
-		return false
+		return "", false
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	return token, token != ""
+}
+
+func matchBearer(r *http.Request, expected string) bool {
+	token, ok := extractBearer(r)
+	if !ok {
+		return false
+	}
 	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
 }
